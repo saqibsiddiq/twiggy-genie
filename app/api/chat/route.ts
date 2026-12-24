@@ -1,7 +1,8 @@
-import { createUIMessageStreamResponse, generateId, toUIMessageStream, type UIMessage } from "ai";
+import { createUIMessageStream, createUIMessageStreamResponse, generateId, toUIMessageStream, type UIMessage } from "ai";
 import { z } from "zod";
 import { RuleError } from "@/lib/commerce";
 import { runGenie } from "@/lib/genie/agent";
+import { runLocalClaude, useLocalClaude } from "@/lib/genie/local-claude";
 import { latestChat, openChat, saveMessages, saveState } from "@/lib/genie/chats";
 import { QuotaError, waiting } from "@/lib/genie/pace";
 import { authed } from "@/lib/http";
@@ -23,9 +24,21 @@ export const POST = authed(async (user, req) => {
   const history = [...chat.messages, mine];
   await saveMessages(user, id, history);
 
+  const turn = { user, history, text, state: chat.state, saveState: (s: typeof chat.state) => saveState(user, id, s) };
+  if (useLocalClaude()) {
+    return createUIMessageStreamResponse({
+      stream: createUIMessageStream({
+        originalMessages: history, generateId,
+        execute: ({ writer }) => runLocalClaude(turn, (chunk) => writer.write(chunk)),
+        onEnd: ({ messages }) => saveMessages(user, id, messages),
+        onError: (e) => { console.error("genie (local Claude):", e); return "Genie could not reach Claude just now. Your cart is safe. Please try again."; },
+      }),
+    });
+  }
+
   const started = Date.now();
   const queued: { ms: number; model?: string } = { ms: 0 };
-  const result = await waiting.run(queued, () => runGenie({ user, history, text, state: chat.state, saveState: (s) => saveState(user, id, s) }));
+  const result = await waiting.run(queued, () => runGenie(turn));
   void result.consumeStream(); // finish and save even if the browser disconnects
   return createUIMessageStreamResponse({
     stream: toUIMessageStream({

@@ -31,7 +31,7 @@ export const scenarios: { id: string; about: string; profile: any; run: (s: Sess
   {
     id: "S3", about: "'yes, but' is a change, not a confirmation", profile: nonveg,
     run: async (s) => {
-      await s.say("one chicken biryani please, any city favourite is fine");
+      await s.say("one masala dosa please, any restaurant is fine");
       await s.say("yes but make it three");
       return [["did not order", !(await s.order())], ["quantity is 3", (await cart(s)).items[0]?.quantity === 3]];
     },

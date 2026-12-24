@@ -1,5 +1,7 @@
 # Genie by Twiggy
 
+**Live: [twiggy-genie-pi-liart.vercel.app](https://twiggy-genie-pi-liart.vercel.app)** (MCP endpoint: `/mcp`)
+
 Order food by asking for it, from Twiggy's own chat or from any MCP assistant. Three pieces in one Next.js app:
 
 - **Commerce API** (`/api/*`): restaurants, menus, carts, orders and an order simulator, seeded from the Twiggy dataset.
@@ -21,6 +23,10 @@ npm run build && npm start    # http://localhost:3000
 
 The dataset loads on first use. `GET /api/health` should report 120 restaurants, 3,000 dishes and `model_key: true`. The MCP
 server and the API work without a model key.
+
+**No Gemini key?** If you use [Claude Code](https://code.claude.com) and are signed in, `npm run dev:claude` runs Genie on your own
+Claude login. It is for local development only: it listens on this machine alone and is switched off on Vercel, because a
+personal plan must not serve other people.
 
 ## Get a test token
 
@@ -80,13 +86,35 @@ npm run traps          # 15 hostile ordering tasks against a running server, no 
 npm run eval           # the evals below; needs a running server with a model key
 ```
 
-The suite passes on embedded PGlite. An earlier version of it also passed on a real Postgres server
-(`DATABASE_URL=... npm test`); the newest tests have not been run there.
+The suite passes on embedded PGlite and on Neon Postgres 18 (`DATABASE_URL=... npm test`). Use a throwaway branch: the tests
+add users and close restaurants. Against a remote database, add `-- --testTimeout=500000`, because one test tries every dish in a city.
 
 ## Evals
 
 `evals/run.ts` talks to Genie over HTTP as the web app does, runs each request through preview, "yes" and order, then checks the
 real cart and order through MCP. Constraint checks read `data/dishes.json` directly, so a bug in our rules cannot hide itself.
+
+**Latest full run, on the current code: 48 of 48** (`claude-haiku-5-5` through `npm run dev:claude`, 24 Dec 2026,
+[log](evals/results/2026-12-24-run5-claude-full.txt))
+
+| | Tasks | Success | Constraint violations | Tool calls per task | Latency per reply, p50 / p95 | Cost per task |
+|---|---|---|---|---|---|---|
+| Sample intents | 40 | **40 (100%)** | **0** | 2.6 | 5.0 s / 6.9 s | $0.0009 |
+| Multi-turn scenarios | 8 | **8** | **0** | 5.1 | 4.8 s / 9.5 s | $0.0017 |
+
+Cost is an estimate from API list prices ($0.10 in, $0.01 cached, $0.50 out per million tokens). It is one run, and model replies
+vary. **The live site runs on Gemini**, which has not had a full run on this code. Its results are below.
+
+The run before it scored 44 of 48, also with 0 violations ([log](evals/results/2026-12-24-run4-claude-before-prompt-fix.txt)):
+
+- **#15, #20**: Genie rightly said the dish was not available, but did not ask what the user wanted instead. The prompt now
+  says to end with that question.
+- **#21** "a vegetarian dinner without dairy": it found dishes, then hesitated because none was "a full dinner". The prompt now
+  says any filling dish will do.
+- **S3** was our mistake. It asked for chicken biryani in Bengaluru, where no restaurant in the data sells it. Gemini had
+  passed only by adding another dish without asking, which the prompt forbids. The test now asks for masala dosa.
+
+### Earlier runs, on Gemini
 
 **Run 1: all 40 sample intents plus 8 multi-turn scenarios of our own** (`gemini-3.5-flash-lite`, 24 Dec 2026,
 [log](evals/results/2026-12-24-run1-full.txt))
@@ -113,8 +141,7 @@ passed, #29 among them, with 0 violations. The other tasks never got an answer f
 violations, 4.8 tool calls per task, 6.2 s p50 and 31 s p95
 ([log](evals/results/2026-12-24-scenarios-3.1-after-search-fix.txt); the cost in that log uses the other model's prices).
 
-Run 1 is the only full run of the intents. It predates every change described below, and run 3 predates the two trap fixes, so repeat
-`npm run eval` for a number on the final code.
+Run 1 predates every change described below, and run 3 predates the two trap fixes.
 
 **Five intents cannot be filled as written.** No open restaurant in Delhi or Pune sells the biryani that #5, #15 and #29 ask
 for, and Mumbai and Hyderabad have no dessert restaurants for #20 and #34. The harness works this out from the data. There,
@@ -138,13 +165,16 @@ assistants would make the same guess: when a named dish is missing from the give
 `search_restaurants` returns it with a note. A test covers it.
 
 *Some replies never came.* Two scenarios hung for five minutes because Gemini never answered a request. `lib/genie/pace.ts` now
-gives up on a silent request after 20 seconds and sends it again, up to three times.
+sends a backup request after 4 silent seconds, to the other Gemini model if it has quota, and uses the first answer.
+
+*A placed order looked like a failure.* The order went through, then Gemini stalled on the closing message and the user read
+"please try again". Code now writes that message from the order itself (`lib/genie/receipt.ts`), which also saves a model call.
 
 *Wrong language.* On #6 ("order from Spice House 7"), Genie answered an English message in Hinglish. The prompt
 said to use the user's language, but a small model drifts when the topic is Indian food. We moved the decision into code:
 `replyLanguage` detects it and the prompt states the result. #6 has passed since.
 
-**Repeat it.** On the free tier set `GENIE_RPM=14`. A full run makes about 200 to 250 model calls and takes about 15 minutes, so
+**Repeat it.** On the Gemini free tier set `GENIE_RPM=14`. A full run makes about 200 to 250 model calls and takes about 15 minutes, so
 only two fit in a day. A run that the model API cuts short is saved as `incomplete.json` and never replaces a good result.
 
 ## Deploy on Vercel

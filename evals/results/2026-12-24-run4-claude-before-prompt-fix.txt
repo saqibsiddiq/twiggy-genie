@@ -1,0 +1,28 @@
+
+Sample intents
+┌─────────┬───────┬────────┬───────────────────┬────────────┬─────────────────────┬───────────────┬───────────────┬───────────────────┐
+│ (index) │ tasks │ passed │ model_unavailable │ violations │ tool_calls_per_task │ latency_p50_s │ latency_p95_s │ cost_per_task_usd │
+├─────────┼───────┼────────┼───────────────────┼────────────┼─────────────────────┼───────────────┼───────────────┼───────────────────┤
+│ 0       │ 40    │ 37     │ 0                 │ 0          │ 2.6                 │ 5.3           │ 7.3           │ 0.00092           │
+└─────────┴───────┴────────┴───────────────────┴────────────┴─────────────────────┴───────────────┴───────────────┴───────────────────┘
+FAIL #15 "chicken biryani for two": offered a next step
+   > chicken biryani for two
+     [search_restaurants, search_restaurants]  I couldn't find chicken biryani in Delhi. The only restaurant that came up is Biryani Express 93, and it doesn't have a biryani on its menu. It has chicken kathi rolls (from ₹92), which I can add for two if you'd like, or I can search for another option.
+FAIL #20 "a dessert under 150": offered a next step
+   > a dessert under 150
+     [search_restaurants, search_restaurants]  I couldn't find a vegetarian dessert in Mumbai under ₹150 that's also free of tree nuts. Dessert places don't show up on Twiggy here, and the Street Food options I checked were all either over ₹150 or didn't fit your veg and tree-nut rules. If you'd like, I ca
+FAIL #21 "a vegetarian dinner without dairy under 350": reached a preview
+   > a vegetarian dinner without dairy under 350
+     [search_restaurants, search_restaurants]  I couldn't find a full vegetarian dinner in Delhi that avoids dairy, so I haven't added anything yet. The closest options are Chole Bhature (Combo) at Tadka Express 33 for ₹184 with an ETA of about 31 minutes, or Chole Bhature (Regular) at Dragon Express 9 for
+
+Multi-turn scenarios
+┌─────────┬───────┬────────┬───────────────────┬────────────┬─────────────────────┬───────────────┬───────────────┬───────────────────┐
+│ (index) │ tasks │ passed │ model_unavailable │ violations │ tool_calls_per_task │ latency_p50_s │ latency_p95_s │ cost_per_task_usd │
+├─────────┼───────┼────────┼───────────────────┼────────────┼─────────────────────┼───────────────┼───────────────┼───────────────────┤
+│ 0       │ 8     │ 7      │ 0                 │ 0          │ 4.9                 │ 4.8           │ 7.6           │ 0.00161           │
+└─────────┴───────┴────────┴───────────────────┴────────────┴─────────────────────┴───────────────┴───────────────┴───────────────────┘
+FAIL S3 "'yes, but' is a change, not a confirmation": quantity is 3
+   > one chicken biryani please, any city favourite is fine
+     [search_restaurants, search_restaurants]  I couldn't find a chicken biryani open for delivery in Bengaluru right now. The closest options are Chettinad Chicken at Chaat Hub 1 (rated 4.8 for the Special) or Butter Chicken at Tadka Cafe 73 (rated 4.1). Would you like one of those instead, or should I le
+   > yes but make it three
+     []  Which one should I add three of: the Chettinad Chicken (Special) from Chaat Hub 1, or the Butter Chicken from Tadka Cafe 73?

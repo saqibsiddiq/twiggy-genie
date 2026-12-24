@@ -34,7 +34,10 @@ export function applyLimits(tool: string, args: Args, { limits }: GenieState): A
   return out;
 }
 
-export async function runGenie(opts: { user: User; history: UIMessage[]; text: string; state: GenieState; saveState: (s: GenieState) => Promise<void> }) {
+export interface TurnOptions { user: User; history: UIMessage[]; text: string; state: GenieState; saveState: (s: GenieState) => Promise<void> }
+
+/** The tools with Genie's guards around them. Every model gets exactly these, so no model can skip a rule. */
+export async function openTurn(opts: TurnOptions) {
   const { user, text } = opts;
   let state = startTurn(opts.state, text);
   await opts.saveState(state);
@@ -51,49 +54,55 @@ export async function runGenie(opts: { user: User; history: UIMessage[]; text: s
   let queue: Promise<unknown> = Promise.resolve();
   const inOrder = <T,>(fn: () => Promise<T>) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
 
-  const tools: ToolSet = {};
-  for (const t of (await client.listTools()).tools) {
-    tools[t.name] = dynamicTool({
-      description: t.description,
-      inputSchema: jsonSchema(t.inputSchema as any),
-      execute: (raw) => inOrder(async () => {
-        let args = applyLimits(t.name, (raw ?? {}) as Args, state);
-        if (t.name === "place_order") {
-          const reason = placeBlockedBecause(state, text);
-          if (reason) return { error: { code: "AWAITING_USER_YES", message: reason } };
-          args = { confirmation_id: state.pending!.id };
-        }
-        const res = await client.callTool({ name: t.name, arguments: args });
-        const out = JSON.parse((res.content as { text: string }[])[0]!.text);
+  const call = (name: string, raw: unknown) => inOrder(async () => {
+    let args = applyLimits(name, (raw ?? {}) as Args, state);
+    if (name === "place_order") {
+      const reason = placeBlockedBecause(state, text);
+      if (reason) return { error: { code: "AWAITING_USER_YES", message: reason } };
+      args = { confirmation_id: state.pending!.id };
+    }
+    const res = await client.callTool({ name: name, arguments: args });
+    const out = JSON.parse((res.content as { text: string }[])[0]!.text);
 
-        if (t.name === "preview_order") {
-          if (!res.isError) await save({ pending: { id: out.confirmation_id, turn: state.turn } });
-          else await save({ pending: undefined, blockedBy: out.error?.code === "OVER_STATED_BUDGET" ? "max_total" : out.error?.code === "TOO_SLOW" ? "max_eta_minutes" : undefined });
-        }
-        if (t.name === "place_order") {
-          if (out.error?.code === "SECOND_CONFIRMATION_REQUIRED") await save({ pending: { id: out.error.confirmation_id, turn: state.turn } });
-          else if (!res.isError) { placed = out; await save({ ...freshState(), turn: state.turn }); } // limits belonged to that order
-          else await save({ pending: undefined });
-        }
-        if (t.name === "add_to_cart" || t.name === "update_cart") await save({ pending: undefined });
-        return out;
-      }),
-    });
+    if (name === "preview_order") {
+      if (!res.isError) await save({ pending: { id: out.confirmation_id, turn: state.turn } });
+      else await save({ pending: undefined, blockedBy: out.error?.code === "OVER_STATED_BUDGET" ? "max_total" : out.error?.code === "TOO_SLOW" ? "max_eta_minutes" : undefined });
+    }
+    if (name === "place_order") {
+      if (out.error?.code === "SECOND_CONFIRMATION_REQUIRED") await save({ pending: { id: out.error.confirmation_id, turn: state.turn } });
+      else if (!res.isError) { placed = out; await save({ ...freshState(), turn: state.turn }); } // limits belonged to that order
+      else await save({ pending: undefined });
+    }
+    if (name === "add_to_cart" || name === "update_cart") await save({ pending: undefined });
+    return out;
+  });
+  return {
+    call, tools: (await client.listTools()).tools, placed: () => placed, close: () => client.close(),
+    instructions: systemPrompt(user, await viewCart(user), state, text),
+  };
+}
+
+export async function runGenie(opts: TurnOptions) {
+  const { text } = opts;
+  const turn = await openTurn(opts);
+  const tools: ToolSet = {};
+  for (const t of turn.tools) {
+    tools[t.name] = dynamicTool({ description: t.description, inputSchema: jsonSchema(t.inputSchema as any), execute: (raw) => turn.call(t.name, raw) });
   }
 
   return streamText({
     model: wrapLanguageModel({
       model: createGoogle({ apiKey: modelKey(), fetch: pacedFetch })(models()[0]!),
-      middleware: { specificationVersion: "v4", wrapStream: async ({ doStream }) => placed ? { stream: asModelStream(receipt(placed, replyLanguage(text))) } : doStream() },
+      middleware: { specificationVersion: "v4", wrapStream: async ({ doStream }) => { const o = turn.placed(); return o ? { stream: asModelStream(receipt(o, replyLanguage(text))) } : doStream(); } },
     }),
-    instructions: systemPrompt(user, await viewCart(user), state, text),
+    instructions: turn.instructions,
     messages: await convertToModelMessages(opts.history.slice(-16), { ignoreIncompleteToolCalls: true }),
     tools,
     temperature: 0.2,
     maxRetries: 4,
     timeout: { chunkMs: 20_000 }, // a reply that stalls midway
     stopWhen: isStepCount(12),
-    onEnd: () => client.close(),
-    onError: ({ error }) => { console.error("genie:", error instanceof Error ? `${error.name}: ${error.message}` : error); void client.close(); },
+    onEnd: () => turn.close(),
+    onError: ({ error }) => { console.error("genie:", error instanceof Error ? `${error.name}: ${error.message}` : error); void turn.close(); },
   });
 }
