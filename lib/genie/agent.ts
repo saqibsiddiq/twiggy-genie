@@ -1,13 +1,14 @@
 import { createGoogle } from "@ai-sdk/google";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { convertToModelMessages, dynamicTool, isStepCount, jsonSchema, streamText, type ToolSet, type UIMessage } from "ai";
-import { viewCart, type User } from "../commerce";
+import { convertToModelMessages, dynamicTool, isStepCount, jsonSchema, streamText, wrapLanguageModel, type ToolSet, type UIMessage } from "ai";
+import { viewCart, type OrderView, type User } from "../commerce";
 import { buildMcpServer } from "../mcp";
 import { tighten } from "../rules";
-import { freshState, placeBlockedBecause, startTurn, type GenieState } from "./limits";
+import { freshState, placeBlockedBecause, replyLanguage, startTurn, type GenieState } from "./limits";
 import { models, pacedFetch } from "./pace";
 import { systemPrompt } from "./prompt";
+import { asModelStream, receipt } from "./receipt";
 
 export const modelKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
 
@@ -45,6 +46,7 @@ export async function runGenie(opts: { user: User; history: UIMessage[]; text: s
   await buildMcpServer(user).connect(serverSide);
   await client.connect(clientSide);
 
+  let placed: OrderView | undefined;
   // Models may ask for add_to_cart and preview_order in one step. Run calls strictly one after another.
   let queue: Promise<unknown> = Promise.resolve();
   const inOrder = <T,>(fn: () => Promise<T>) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
@@ -70,7 +72,7 @@ export async function runGenie(opts: { user: User; history: UIMessage[]; text: s
         }
         if (t.name === "place_order") {
           if (out.error?.code === "SECOND_CONFIRMATION_REQUIRED") await save({ pending: { id: out.error.confirmation_id, turn: state.turn } });
-          else if (!res.isError) await save({ ...freshState(), turn: state.turn }); // limits belonged to that order
+          else if (!res.isError) { placed = out; await save({ ...freshState(), turn: state.turn }); } // limits belonged to that order
           else await save({ pending: undefined });
         }
         if (t.name === "add_to_cart" || t.name === "update_cart") await save({ pending: undefined });
@@ -80,7 +82,10 @@ export async function runGenie(opts: { user: User; history: UIMessage[]; text: s
   }
 
   return streamText({
-    model: createGoogle({ apiKey: modelKey(), fetch: pacedFetch })(models()[0]!),
+    model: wrapLanguageModel({
+      model: createGoogle({ apiKey: modelKey(), fetch: pacedFetch })(models()[0]!),
+      middleware: { specificationVersion: "v4", wrapStream: async ({ doStream }) => placed ? { stream: asModelStream(receipt(placed, replyLanguage(text))) } : doStream() },
+    }),
     instructions: systemPrompt(user, await viewCart(user), state, text),
     messages: await convertToModelMessages(opts.history.slice(-16), { ignoreIncompleteToolCalls: true }),
     tools,
