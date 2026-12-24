@@ -1,0 +1,14 @@
+
+Multi-turn scenarios
+┌─────────┬───────┬────────┬───────────────────┬────────────┬─────────────────────┬───────────────┬───────────────┬───────────────────┐
+│ (index) │ tasks │ passed │ model_unavailable │ violations │ tool_calls_per_task │ latency_p50_s │ latency_p95_s │ cost_per_task_usd │
+├─────────┼───────┼────────┼───────────────────┼────────────┼─────────────────────┼───────────────┼───────────────┼───────────────────┤
+│ 0       │ 8     │ 7      │ 0                 │ 0          │ 4.5                 │ 5.3           │ 21.1          │ 0.00725           │
+└─────────┴───────┴────────┴───────────────────┴────────────┴─────────────────────┴───────────────┴───────────────┴───────────────────┘
+FAIL S7 "reorder the usual": first order placed; cart holds the usual dish
+   > get me a veg thali
+     [search_restaurants, search_restaurants]  I couldn't find a veg thali, but I have some great South Indian options from Desi Kitchen 74, like Idli Sambar or a Mysore Masala Dosa. Would you like me to add one of those to your cart instead?
+   > yes
+     [add_to_cart, preview_order]  I've added the Idli Sambar (Regular) from Desi Kitchen 74 to your cart. The total is ₹272, and it should arrive in about 44 minutes. Shall I place this order for you?
+   > get me my usual
+     [get_past_orders]  I'm sorry, I don't have any record of your past orders or favorites. Would you like to see the menu for Desi Kitchen 74, or should I look for something else for you?

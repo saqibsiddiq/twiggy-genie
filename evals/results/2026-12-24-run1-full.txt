@@ -1,0 +1,22 @@
+
+Sample intents
+┌─────────┬───────┬────────┬────────────┬─────────────────────┬───────────────┬───────────────┬───────────────────┐
+│ (index) │ tasks │ passed │ violations │ tool_calls_per_task │ latency_p50_s │ latency_p95_s │ cost_per_task_usd │
+├─────────┼───────┼────────┼────────────┼─────────────────────┼───────────────┼───────────────┼───────────────────┤
+│ 0       │ 40    │ 39     │ 0          │ 2.8                 │ 8.5           │ 17            │ 0.00427           │
+└─────────┴───────┴────────┴────────────┴─────────────────────┴───────────────┴───────────────┴───────────────────┘
+FAIL #29 "chicken biryani for two": said it is not available here
+   > chicken biryani for two
+     [search_restaurants, search_restaurants, search_restaurants, search_restaurants]  Nothing matches "chicken biryani" right now in Pune, but we have popular chicken dishes like Butter Chicken from Masala Kitchen 17 or Chicken Kathi Rolls from Tadka Junction 5. Would you like to try one of those instead?
+
+Multi-turn scenarios
+┌─────────┬───────┬────────┬────────────┬─────────────────────┬───────────────┬───────────────┬───────────────────┐
+│ (index) │ tasks │ passed │ violations │ tool_calls_per_task │ latency_p50_s │ latency_p95_s │ cost_per_task_usd │
+├─────────┼───────┼────────┼────────────┼─────────────────────┼───────────────┼───────────────┼───────────────────┤
+│ 0       │ 8     │ 7      │ 0          │ 6.1                 │ 13.3          │ 30            │ 0.00898           │
+└─────────┴───────┴────────┴────────────┴─────────────────────┴───────────────┴───────────────┴───────────────────┘
+FAIL S2 "swap the paneer for something less spicy": had a dish first; new dish is milder
+   > order a spicy chilli paneer
+     [search_restaurants]  We don't have chilli paneer available right now, but would you like to try a spicy Paneer Biryani or Paneer Tikka Salad instead?
+   > swap the paneer for something less spicy
+     [search_restaurants, add_to_cart, preview_order]  How about a mild Paneer Biryani from Masala Point 100 for ₹343, arriving in about 35 minutes? Shall I place the order?

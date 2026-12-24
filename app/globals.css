@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #14251f;
+  --color-muted: #5b6b64;
+  --color-line: #dbe4df;
+  --color-ground: #eef3f0;
+  --color-leaf: #0f6b46;
+  --color-leaf-dark: #0a4f34;
+  --color-mint: #d9efe3;
+  --color-chilli: #c8371f;
+  --color-turmeric: #f3b52b;
+  --font-display: var(--font-bricolage), system-ui, sans-serif;
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+}
+:root { color-scheme: light; }
+body { background: var(--color-ground); color: var(--color-ink); font-family: var(--font-sans); }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+:focus-visible { outline: 2px solid var(--color-leaf); outline-offset: 2px; }
+.field { width: 100%; border: 1px solid var(--color-line); border-radius: 10px; background: #fff; padding: 0.6rem 0.75rem; font-size: 1rem; }
+.btn { border-radius: 10px; background: var(--color-leaf); color: #fff; font-weight: 600; padding: 0.6rem 1rem; }
+.btn:hover:not(:disabled) { background: var(--color-leaf-dark); }
+.btn-quiet { border-radius: 10px; border: 1px solid var(--color-line); background: #fff; padding: 0.45rem 0.8rem; font-weight: 500; font-size: 0.9rem; }
+.btn-quiet:hover:not(:disabled) { border-color: var(--color-leaf); }
+@media (prefers-reduced-motion: no-preference) {
+  .pulse { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+}
