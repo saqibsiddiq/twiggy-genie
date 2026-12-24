@@ -141,7 +141,7 @@ const jobs: (() => Promise<Result>)[] = [...intents.map((i: any) => () => runInt
 const safe = jobs.map((j) => () => j().catch((e: unknown): Result => ({ id: "?", text: "harness error", pass: false, failed: [String(e)], violations: [], turns: [] })));
 const all = await pool(safe, size);
 const a = all.slice(0, intents.length), b = all.slice(intents.length);
-const summary = { at: new Date().toISOString(), model: all.flatMap((r) => r.turns).find((t) => t.model)?.model, base: BASE, concurrency: size, intents: a.length ? report("Sample intents", a) : undefined, scenarios: b.length ? report("Multi-turn scenarios", b) : undefined };
+const summary = { at: new Date().toISOString(), model: [...new Set(all.flatMap((r) => r.turns).flatMap((t) => t.model ?? []))].join(" + "), base: BASE, concurrency: size, intents: a.length ? report("Sample intents", a) : undefined, scenarios: b.length ? report("Multi-turn scenarios", b) : undefined };
 mkdirSync(new URL("./results", import.meta.url), { recursive: true });
 // A run cut short by the model API must not replace a good result.
 const file = all.some((r) => r.turns.some((t) => t.error)) ? "incomplete.json" : onlyScenarios ? "scenarios.json" : "latest.json";

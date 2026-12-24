@@ -6,10 +6,8 @@ import { viewCart, type User } from "../commerce";
 import { buildMcpServer } from "../mcp";
 import { tighten } from "../rules";
 import { freshState, placeBlockedBecause, startTurn, type GenieState } from "./limits";
-import { pacedFetch } from "./pace";
+import { models, pacedFetch } from "./pace";
 import { systemPrompt } from "./prompt";
-
-export const MODEL = process.env.GENIE_MODEL ?? "gemini-3.5-flash-lite";
 
 export const modelKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
 
@@ -82,7 +80,7 @@ export async function runGenie(opts: { user: User; history: UIMessage[]; text: s
   }
 
   return streamText({
-    model: createGoogle({ apiKey: modelKey(), fetch: pacedFetch })(MODEL),
+    model: createGoogle({ apiKey: modelKey(), fetch: pacedFetch })(models()[0]!),
     instructions: systemPrompt(user, await viewCart(user), state, text),
     messages: await convertToModelMessages(opts.history.slice(-16), { ignoreIncompleteToolCalls: true }),
     tools,

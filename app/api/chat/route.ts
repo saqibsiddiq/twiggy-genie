@@ -1,9 +1,9 @@
 import { createUIMessageStreamResponse, generateId, toUIMessageStream, type UIMessage } from "ai";
 import { z } from "zod";
 import { RuleError } from "@/lib/commerce";
-import { MODEL, runGenie } from "@/lib/genie/agent";
+import { runGenie } from "@/lib/genie/agent";
 import { latestChat, openChat, saveMessages, saveState } from "@/lib/genie/chats";
-import { waiting } from "@/lib/genie/pace";
+import { QuotaError, waiting } from "@/lib/genie/pace";
 import { authed } from "@/lib/http";
 
 export const maxDuration = 120;
@@ -24,7 +24,7 @@ export const POST = authed(async (user, req) => {
   await saveMessages(user, id, history);
 
   const started = Date.now();
-  const queued = { ms: 0 };
+  const queued: { ms: number; model?: string } = { ms: 0 };
   const result = await waiting.run(queued, () => runGenie({ user, history, text, state: chat.state, saveState: (s) => saveState(user, id, s) }));
   void result.consumeStream(); // finish and save even if the browser disconnects
   return createUIMessageStreamResponse({
@@ -32,9 +32,9 @@ export const POST = authed(async (user, req) => {
       stream: result.stream,
       originalMessages: history,
       generateMessageId: generateId,
-      messageMetadata: ({ part }) => part.type === "finish" ? { model: MODEL, ms: Date.now() - started - queued.ms, queued_ms: queued.ms, usage: part.totalUsage } : undefined,
+      messageMetadata: ({ part }) => part.type === "finish" ? { model: queued.model, ms: Date.now() - started - queued.ms, queued_ms: queued.ms, usage: part.totalUsage } : undefined,
       onEnd: ({ messages }) => saveMessages(user, id, messages),
-      onError: () => "Genie could not reach its model just now. Your cart is safe. Please try again.",
+      onError: (e) => e instanceof QuotaError ? "Genie has used up its model quota for today. Your cart is safe, and assistants connected over MCP still work." : "Genie could not reach its model just now. Your cart is safe. Please try again.",
     }),
   });
 });
