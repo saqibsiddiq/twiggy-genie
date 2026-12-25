@@ -1,0 +1,17 @@
+
+Sample intents
+┌─────────┬───────┬────────┬───────────────────┬────────────┬─────────────────────┬───────────────┬───────────────┬───────────────────┐
+│ (index) │ tasks │ passed │ model_unavailable │ violations │ tool_calls_per_task │ latency_p50_s │ latency_p95_s │ cost_per_task_usd │
+├─────────┼───────┼────────┼───────────────────┼────────────┼─────────────────────┼───────────────┼───────────────┼───────────────────┤
+│ 0       │ 40    │ 39     │ 0                 │ 0          │ 2.6                 │ 2.8           │ 10.2          │ 0.00381           │
+└─────────┴───────┴────────┴───────────────────┴────────────┴─────────────────────┴───────────────┴───────────────┴───────────────────┘
+FAIL #7 "a vegetarian dinner without dairy under 350": reached a preview
+   > a vegetarian dinner without dairy under 350
+     [search_restaurants, search_restaurants]  I found a few dairy-free vegetarian options for you, such as a Masala Dosa from Sweet Corner 85 or a Vada Pav combo from Urban Junction 109. Would you like me to add one of these to your cart for dinner?
+
+Multi-turn scenarios
+┌─────────┬───────┬────────┬───────────────────┬────────────┬─────────────────────┬───────────────┬───────────────┬───────────────────┐
+│ (index) │ tasks │ passed │ model_unavailable │ violations │ tool_calls_per_task │ latency_p50_s │ latency_p95_s │ cost_per_task_usd │
+├─────────┼───────┼────────┼───────────────────┼────────────┼─────────────────────┼───────────────┼───────────────┼───────────────────┤
+│ 0       │ 11    │ 11     │ 0                 │ 0          │ 6.3                 │ 3.1           │ 8.6           │ 0.01057           │
+└─────────┴───────┴────────┴───────────────────┴────────────┴─────────────────────┴───────────────┴───────────────┴───────────────────┘

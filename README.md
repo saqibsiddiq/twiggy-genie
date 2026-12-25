@@ -123,22 +123,23 @@ real cart and order through MCP. Constraint checks read `data/dishes.json` direc
 
 ### The live site, on Gemini
 
-Run against the deployed app on 25 Dec 2026, on the free tier (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup).
+One full run against the deployed app on 26 Dec 2026, on the free tier (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as
+backup), after the last change to Genie's instructions ([log](evals/results/2026-12-26-run12-gemini-live-full.txt), [every reply](evals/results/latest.json)).
 
 | | Tasks | Success | Constraint violations | Tool calls per task | Latency per reply, p50 / p95 | Cost per task |
 |---|---|---|---|---|---|---|
-| Sample intents ([log](evals/results/2026-12-25-run10-gemini-live-after-fixes.txt)) | 40 | **39 (97.5%)** | **0** | 2.6 | 3.1 s / 11.4 s | $0.0036 |
-| Multi-turn scenarios ([log](evals/results/2026-12-25-run11-gemini-live-scenarios.txt)) | 10 | **10** | **0** | 5.7 | 4.9 s / 11.7 s | $0.0084 |
+| Sample intents | 40 | **39 (97.5%)** | **0** | 2.6 | 2.8 s / 10.2 s | $0.0038 |
+| Multi-turn scenarios | 11 | **11** | **0** | 6.3 | 3.1 s / 8.6 s | $0.0106 |
 
-Scenario S11 (two restaurants, two orders) was added after these runs. It passed with Claude locally, along with the other ten.
+- **The miss, #7** "a vegetarian dinner without dairy under 350": Genie found two safe dishes, then asked which one to add. It should
+  have picked one and shown the preview. The same request passed in the four other cities, so we left the instructions alone.
 
-These are two runs. In the first, 8 of the 10 scenarios passed and the other two never finished, because the laptop running the
-harness went to sleep. All 10 were then run again.
+**The day before**, the sample intents also scored **39 of 40** ([log](evals/results/2026-12-25-run10-gemini-live-after-fixes.txt)). The miss was
+#5: nobody in that city sells paneer biryani, and Genie put 10 kadai paneer in the cart, said so, but should have asked first. In that
+run 8 of 10 scenarios passed and two never finished, because the laptop running the harness went to sleep. All 10 passed when
+run again ([log](evals/results/2026-12-25-run11-gemini-live-scenarios.txt)). S11, ordering from two restaurants, is new since then.
 
-- **The miss, #5**: nobody in that city sells paneer biryani. Genie put 10 kadai paneer in the cart and said so, but should have
-  asked first. It still waited for both yeses before ordering.
-
-The run before it scored 46 of 50, also with 0 violations ([log](evals/results/2026-12-25-run9-gemini-live-46.txt)). What changed:
+The run before that scored 46 of 50, also with 0 violations ([log](evals/results/2026-12-25-run9-gemini-live-46.txt)). What changed:
 
 - **#16, #23** "jain food, gluten free": Gemini searched for a dish called "gluten free". Search now applies such words as rules.
 - **#4** "something nice": Gemini guessed a dish. Code now asks one question when a first message has nothing to search for.
