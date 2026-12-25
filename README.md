@@ -8,7 +8,7 @@ Order food by asking for it, from Twiggy's own chat or from any MCP assistant. T
 
 - **Commerce API** (`/api/*`): restaurants, menus, carts, orders and an order simulator, seeded from the Twiggy dataset.
 - **MCP server** (`/mcp`): Streamable HTTP, one bearer token per user, typed inputs and outputs.
-- **Genie** (`/`): a streaming web agent on the same MCP tools, with visible tool calls and live order tracking. The cart is a dabba: each dish is a tier, and the lid shuts when the order goes through.
+- **Genie** (`/`): a streaming web agent on the same MCP tools, with visible tool calls and live order tracking. The cart is a dabba: each dish is a tier, and the lid shuts when the order goes through. A sidebar holds every action and past chats; its buttons open a panel over the chat and leave the conversation as it was, and one button hides the dabba.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains why the confirmation id lives in code, how Genie decides to ask or act, and what is
 and is not guaranteed.
@@ -253,7 +253,7 @@ The same rules as the MCP tools, as JSON over HTTP, with a bearer token or the s
 Streaming trace, "my usual" from past orders and live tracking over SSE; voice in and out (listening needs Chrome, Edge or Safari; replies are spoken by one Indian voice from Sarvam AI, or by the browser if no `SARVAM_API_KEY` is set); Hinglish;
 group orders from a shared link; suggestions by time of day.
 
-Everything happens in the chat, including sign-up, login, profile changes and invites. Say what you want before you have an account
+Everything can be done in the chat, including sign-up, login, profile changes and invites. Say what you want before you have an account
 and Genie asks a few questions, then answers it. No model takes part in those steps: `lib/onboard.ts` reads the answers, so a password
 never reaches a model and no menu text can change someone's allergies or address.
 

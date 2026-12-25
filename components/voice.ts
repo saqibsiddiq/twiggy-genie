@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { pickVoice, spoken } from "@/lib/speech";
 
 const PROBLEMS: Record<string, string> = {
-  "not-allowed": "The microphone is blocked. Allow it in your browser's site settings, then press Speak again.",
+  "not-allowed": "The microphone is blocked. Allow it in your browser's site settings, then tap the microphone again.",
   "service-not-allowed": "This browser does not allow speech recognition here. Chrome, Edge and Safari do.",
   "audio-capture": "No microphone was found.", network: "Speech recognition needs an internet connection.",
 };
@@ -50,7 +50,7 @@ export function useVoice(onText: (text: string) => void) {
     const text = all();
     close();
     rec.current?.stop();
-    if (text) cb.current(text); else setProblem("I did not hear anything. Press Speak and try again.");
+    if (text) cb.current(text); else setProblem("I did not hear anything. Tap the microphone and try again.");
   };
   const quiet = () => { said.current++; player.current?.pause(); window.speechSynthesis?.cancel(); };
   const wait = (ms: number) => { clearTimeout(timer.current); timer.current = setTimeout(finish, ms); };

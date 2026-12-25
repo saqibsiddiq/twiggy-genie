@@ -6,13 +6,13 @@ import { api, rupees } from "./api";
 import { Petals, Ride } from "./art";
 import { VegMark } from "./bits";
 import { Said } from "./composer";
-import { Dish } from "./dish";
+import { Dish, tint } from "./dish";
 
 type ToolPart = { type: string; toolName: string; toolCallId: string; state: string; input?: any; output?: any; errorText?: string };
 
 const s = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 /** Server messages are written for the model. These are for people; the full reply is in the expanded trace. */
-const REFUSED: Record<string, string> = {
+export const REFUSED: Record<string, string> = {
   AWAITING_USER_YES: "Held the order until you say yes",
   SECOND_CONFIRMATION_REQUIRED: "Over ₹2,000 or your budget, so it needs a second yes",
   CART_CHANGED: "The cart changed after the preview, so nothing was ordered",
@@ -84,7 +84,7 @@ function Steps({ tools, running }: { tools: ToolPart[]; running: boolean }) {
   );
 }
 
-function Preview({ o, live, changed, onSay }: { o: any; live: boolean; changed: boolean; onSay: (t: string) => void }) {
+export function Preview({ o, live, changed, busy, onYes, onNo, onAgain }: { o: any; live: boolean; changed: boolean; busy?: boolean; onYes: () => void; onNo: () => void; onAgain: () => void }) {
   return (
     <section aria-label="Order preview" className="card rise my-3 max-w-md overflow-hidden">
       <header className="px-4 pt-4">
@@ -93,13 +93,13 @@ function Preview({ o, live, changed, onSay }: { o: any; live: boolean; changed: 
       </header>
       <ul className="space-y-2 px-4 py-3">
         {o.items.map((i: any) => (
-          <li key={i.dish_id} className="flex items-center gap-3"><Dish name={i.name} className="size-16" /><span className="flex-1"><span className="flex gap-2 leading-snug font-medium"><VegMark type={i.veg_type} />{i.name}</span><span className="text-sm text-muted">{i.quantity} × {rupees(i.unit_price)}</span></span><span className="tabular-nums">{rupees(i.line_total)}</span></li>
+          <li key={i.dish_id} className="flex items-center gap-3"><Dish name={i.name} className="plate size-16" /><span className="flex-1"><span className="flex gap-2 leading-snug font-medium"><VegMark type={i.veg_type} />{i.name}</span><span className="text-sm text-muted">{i.quantity} × {rupees(i.unit_price)}</span></span><span className="tabular-nums">{rupees(i.line_total)}</span></li>
         ))}
       </ul>
       <div className="flex justify-between mx-4 border-t border-line py-3 font-display text-xl font-bold"><span>Total</span><span className="tabular-nums">{rupees(o.total)}</span></div>
       {o.warnings.map((w: string) => <p key={w} className="mx-4 mb-3 rounded-lg bg-turmeric/15 px-3 py-2 text-sm">{w.replace("the user's", "your").replace("the user should", "you should")}</p>)}
-      {live && changed && <div className="px-4 pb-4"><p className="mb-2 text-sm">You changed the dabba after this, so it needs a fresh check.</p><button className="btn" onClick={() => onSay("Show me the preview for my cart")}>Check again</button></div>}
-      {live && !changed && <div className="flex gap-2 px-4 pb-4"><button className="btn" onClick={() => onSay("Yes, place the order")}>Yes, order it</button><button className="btn-quiet" onClick={() => onSay("No, don't order that")}>Not this</button></div>}
+      {live && changed && <div className="px-4 pb-4"><p className="mb-2 text-sm">You changed the dabba after this, so it needs a fresh check.</p><button className="btn" onClick={onAgain}>Check again</button></div>}
+      {live && !changed && <div className="flex gap-2 px-4 pb-4"><button className="btn" disabled={busy} onClick={onYes}>Yes, order it</button><button className="btn-quiet" onClick={onNo}>Not this</button></div>}
     </section>
   );
 }
@@ -120,11 +120,11 @@ function Picks({ picks, instead, onSay }: { picks: Pick[]; instead: boolean; onS
       <h3 className="mb-2 font-display text-lg font-bold">{instead ? "Or swap it for" : "These fit"}</h3>
       <div className="rail">
         {picks.map((p, i) => (
-          <button key={p.dish_id} style={{ animationDelay: `${i * 60}ms` }} className="card tap rise flex flex-col p-3 text-left transition hover:border-rani!" onClick={() => onSay(`Get me ${p.name} from ${p.restaurant}${instead ? " instead" : ""}`)}>
-            <Dish name={p.name} className="mb-2 size-20" />
-            <span className="flex gap-2 leading-snug font-semibold"><VegMark type={p.veg_type} />{p.name}</span>
-            <span className="mt-0.5 mb-2 text-sm text-muted">{p.restaurant}</span>
-            <span className="mt-auto flex items-center justify-between gap-2 text-sm"><strong className="text-base">{rupees(p.price)}</strong><span>{p.eta_minutes} min</span><Heat level={p.spice_level} /></span>
+          <button key={p.dish_id} style={{ animationDelay: `${i * 60}ms` }} className="card tap lift rise group flex flex-col overflow-hidden text-left" onClick={() => onSay(`Get me ${p.name} from ${p.restaurant}${instead ? " instead" : ""}`)}>
+            <span className="mb-2.5 grid h-28 place-items-center" style={{ background: tint(p.name) }}><Dish name={p.name} className="plate size-22" /></span>
+            <span className="flex gap-2 px-3 leading-snug font-semibold"><VegMark type={p.veg_type} />{p.name}</span>
+            <span className="mt-0.5 mb-2 px-3 text-sm text-muted">{p.restaurant}</span>
+            <span className="mt-auto flex items-center justify-between gap-2 px-3 pb-3 text-sm"><strong className="text-base">{rupees(p.price)}</strong><span>{p.eta_minutes} min</span><Heat level={p.spice_level} /></span>
           </button>
         ))}
       </div>
@@ -137,7 +137,7 @@ export function Heat({ level }: { level: number }) {
 
 const STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
 const NEWS: Record<string, string> = { PLACED: "Order placed", ACCEPTED: "The kitchen said yes", PREPARING: "Cooking now", OUT_FOR_DELIVERY: "On the road to you", DELIVERED: "Delivered. Enjoy!", CANCELLED: "Cancelled" };
-function Tracker({ initial, fresh }: { initial: OrderView; fresh: boolean }) {
+export function Tracker({ initial, fresh }: { initial: OrderView; fresh: boolean }) {
   const [o, setO] = useState(initial);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -181,7 +181,7 @@ export function Message({ m, last, busy, fresh, cart, onSay }: { m: UIMessage; l
   return (
     <div className="max-w-[95%]">
       {tools.length > 0 && <Steps tools={tools} running={last && busy} />}
-      {preview && <Preview o={preview.output} live={live} changed={Boolean(cart && !same(cart, preview.output.items))} onSay={onSay} />}
+      {preview && <Preview o={preview.output} live={live} changed={Boolean(cart && !same(cart, preview.output.items))} onYes={() => onSay("Yes, place the order")} onNo={() => onSay("No, don't order that")} onAgain={() => onSay("Show me the preview for my cart")} />}
       {order && <Tracker initial={order.output} fresh={fresh && Boolean(good("place_order"))} />}
       {m.parts.map((p, i) => p.type === "text" && p.text.trim() ? <p key={i} className="my-1 whitespace-pre-wrap">{bold(p.text)}</p> : null)}
       {picks.length > 0 && <Picks picks={picks} instead={Boolean(preview)} onSay={onSay} />}

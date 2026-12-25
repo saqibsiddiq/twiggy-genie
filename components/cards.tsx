@@ -63,7 +63,6 @@ function ProfileCard({ me, cmd, onCommand }: { me: Me; cmd: Extract<Command, { k
       {note && <p role="status" className="px-4 pt-3 font-medium">{note}</p>}
       <div className="flex flex-wrap gap-2 p-4">
         {!me.email && <><button className="btn" onClick={() => onCommand({ kind: "login" }, "Log in")}>Log in</button><button className="btn-quiet" onClick={() => onCommand({ kind: "save" }, "Save my account")}>Save as a new account</button></>}
-        <button className="btn-quiet sm:hidden" onClick={() => onCommand({ kind: "connect" }, "Use in Claude")}>Use in Claude</button>
         <button className="btn-quiet" onClick={() => onCommand({ kind: "logout" }, "Log out")}>Log out</button>
       </div>
     </section>

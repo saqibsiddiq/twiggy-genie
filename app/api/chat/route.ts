@@ -3,15 +3,17 @@ import { z } from "zod";
 import { RuleError } from "@/lib/commerce";
 import { runGenie } from "@/lib/genie/agent";
 import { runLocalClaude, useLocalClaude } from "@/lib/genie/local-claude";
-import { latestChat, openChat, saveMessages, saveState } from "@/lib/genie/chats";
+import { latestChat, openChat, readChat, saveMessages, saveState } from "@/lib/genie/chats";
 import { QuotaError, waiting } from "@/lib/genie/pace";
 import { authed, limitRate } from "@/lib/http";
 
 export const maxDuration = 120;
 const Body = z.object({ id: z.string().regex(/^[\w-]{8,64}$/), text: z.string().trim().min(1).max(1000) });
 
-export const GET = authed(async (user) => {
-  const chat = await latestChat(user);
+export const GET = authed(async (user, req) => {
+  const asked = new URL(req.url).searchParams.get("id");
+  const chat = asked ? await readChat(user, asked) : await latestChat(user);
+  if (asked && !chat) throw new RuleError("NOT_FOUND", "There is no such chat.");
   return { id: chat?.id ?? null, messages: chat?.messages ?? [] };
 });
 

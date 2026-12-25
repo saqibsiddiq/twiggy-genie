@@ -13,5 +13,5 @@ export default async function Page() {
   const [chat, past] = await Promise.all([latestChat(user), pastOrders(user, 3)]);
   const usual = past.favourites.find((f) => f.available_now);
   const { id: _id, lat: _lat, lng: _lng, ...me } = user;
-  return <Genie me={me} usual={usual && { name: usual.name, restaurant: usual.restaurant }} chatId={chat?.id ?? crypto.randomUUID()} initial={chat?.messages ?? []} />;
+  return <Genie me={me} usual={usual && { dish_id: usual.dish_id, name: usual.name, restaurant: usual.restaurant }} chatId={chat?.id ?? crypto.randomUUID()} initial={chat?.messages ?? []} />;
 }

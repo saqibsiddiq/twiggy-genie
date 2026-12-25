@@ -8,7 +8,7 @@ export function GenieArt({ mood = "idle", className = "" }: { mood?: Mood; class
         {mood === "listening" ? [16, 24, 32, 40, 48].map((x, i) => <path key={x} className="bar" style={{ animationDelay: `${i * 0.12}s` }} d={`M${x} ${[14, 9, 5, 9, 14][i]}v${[6, 16, 24, 16, 6][i]}`} />)
           : <><path d="M23 24c-5-6 5-9 0-16" /><path d="M32 24c-5-6 5-9 0-18" /><path d="M41 24c-5-6 5-9 0-16" /></>}
       </g>
-      <path d="M12 36h40v8H12Z" fill="#fff" stroke="currentColor" strokeWidth="3.500" /><path d="M12 47h40v6a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6Z" fill="#fff" stroke="currentColor" strokeWidth="3.500" />
+      <path d="M12 36h40v8H12Z" fill={mood === "listening" ? "none" : "#fff"} stroke="currentColor" strokeWidth="3.500" /><path d="M12 47h40v6a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6Z" fill={mood === "listening" ? "none" : "#fff"} stroke="currentColor" strokeWidth="3.500" />
     </svg>
   );
 }
@@ -16,8 +16,9 @@ export function GenieArt({ mood = "idle", className = "" }: { mood?: Mood; class
 export function Lid({ ajar }: { ajar: boolean }) {
   return (
     <svg aria-hidden viewBox="0 0 300 58" className={`lid ${ajar ? "ajar" : ""}`}>
+      <defs><linearGradient id="lid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#d02a68" /><stop offset="1" stopColor="#a50e46" /></linearGradient></defs>
       <path d="M120 22v-8a8 8 0 0 1 8-8h44a8 8 0 0 1 8 8v8" fill="none" stroke="#8f0d3c" strokeWidth="6" strokeLinecap="round" />
-      <path d="M10 48C14 28 62 20 150 20s136 8 140 28Z" fill="#b3124e" /><path d="M40 37c22-7 58-10 104-10" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="4" strokeLinecap="round" />
+      <path d="M10 48C14 28 62 20 150 20s136 8 140 28Z" fill="url(#lid)" /><path d="M40 37c22-7 58-10 104-10" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="4" strokeLinecap="round" />
       <rect x="2" y="46" width="296" height="10" rx="5" fill="#8f0d3c" />
     </svg>
   );

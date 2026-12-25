@@ -72,6 +72,12 @@ function Food({ l }: { l: Look }) {
     case "bars": return <>{[[24, 28, -6], [52, 32, 8], [36, 54, 3]].map(([x, y, a], i) => <g key={i} transform={`rotate(${a} 50 50)`}><rect x={x} y={y} width="25" height="22" rx="3" fill={l.base} /><rect x={x} y={y} width="25" height="17" rx="3" fill={l.bits[0]} />{[5, 12, 19].map((o) => <circle key={o} cx={x! + o} cy={y! + 5 + (o % 4) * 2} r="1.700" fill="#e9c58d" />)}</g>)}</>;
   }
 }
+/** A pale wash of the food's own colour, to sit behind its plate. */
+export const tint = (name: string) => {
+  const l = LOOKS.find(([re]) => re.test(name))![1];
+  const c = l.kind === "thali" ? "#e59a2b" : /^#f[7-9a-f][ef]/.test(l.base) ? l.bits[0] : l.base; // white food takes its garnish's colour
+  return `oklch(from ${c} 0.945 0.04 h)`; // same lightness for all, so dark gravies do not turn grey
+};
 export function Dish({ name, plate = false, className = "" }: { name: string; plate?: boolean; className?: string }) {
   const l = LOOKS.find(([re]) => re.test(name))![1];
   return (

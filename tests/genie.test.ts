@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import * as shop from "@/lib/commerce";
 import { openTurn, runGenie } from "@/lib/genie/agent";
+import { openChat, pastChats, readChat, saveMessages } from "@/lib/genie/chats";
 import { freshState, isVague, type GenieState } from "@/lib/genie/limits";
 import { dish, makeUser } from "./helpers";
 
@@ -80,4 +81,16 @@ it("asks for the second yes in code, with the amount, and orders nothing", async
   expect(reply).toContain(`₹${preview.total.toLocaleString("en-IN")}`);
   expect(reply).toMatch(/\?$/);
   await expect(shop.trackOrder(user)).rejects.toThrow();
+});
+
+it("lists a user's own chats by their first message, and nobody else's", async () => {
+  const { user } = await makeUser(), { user: other } = await makeUser();
+  const said = (text: string) => [{ id: "1", role: "user" as const, parts: [{ type: "text" as const, text }] }];
+  await openChat(user, "chat-one-1"); await saveMessages(user, "chat-one-1", said("spicy dosa"));
+  await openChat(user, "chat-empty"); // never used, so not listed
+  await openChat(user, "chat-two-2"); await saveMessages(user, "chat-two-2", said("x".repeat(200)));
+  expect(await pastChats(user)).toEqual([{ id: "chat-two-2", title: "x".repeat(60) }, { id: "chat-one-1", title: "spicy dosa" }]);
+  expect(await pastChats(other)).toEqual([]);
+  expect((await readChat(user, "chat-one-1"))?.messages).toHaveLength(1);
+  expect(await readChat(other, "chat-one-1")).toBeNull();
 });

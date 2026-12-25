@@ -4,11 +4,13 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { api, rupees, type Me } from "./api";
 import { GenieArt, Lid } from "./art";
-import { VegMark } from "./bits";
+import { Icon, VegMark } from "./bits";
 import { CommandCard } from "./cards";
 import { Composer, Said } from "./composer";
 import { Message } from "./messages";
-import { Dish } from "./dish";
+import { Dish, tint } from "./dish";
+import { Panel, type Usual, type View } from "./panel";
+import { Sidebar } from "./sidebar";
 import { useVoice } from "./voice";
 import { CRAVING } from "./welcome";
 import { readCommand, type Command } from "@/lib/onboard";
@@ -23,35 +25,55 @@ function ideas(hour: number): [string, string][] {
   return [["Something spicy under ₹300 in 40 minutes", "Chilli Paneer"], ["Dinner for two under ₹600", "Veg Thali"], ["Kuch halka, not spicy", "Khichdi"]];
 }
 
-type Usual = { name: string; restaurant: string };
+type Status = { count: number; total: number; busy: boolean };
 export function Genie({ me, usual, chatId, initial }: { me: Me; usual?: Usual; chatId: string; initial: UIMessage[] }) {
   const [id, setId] = useState(chatId);
   const [seed, setSeed] = useState(initial);
-  const [ask, setAsk] = useState<Ask | null>(null); // a header button, answered inside the chat
-  const press = (cmd: Command, said: string) => setAsk({ cmd, said, n: Date.now() });
-  const fresh = () => { setAsk(null); setSeed([]); setId(crypto.randomUUID()); };
-  const guards = [DIETS[me.diet] ?? me.diet, ...me.allergens.map((a) => `No ${a.replace("_", " ")}`), ...(me.budget ? [`${rupees(me.budget)} budget`] : [])];
+  const [view, setView] = useState<View | null>(null); // what a menu button opened, over the chat
+  const [stale, setStale] = useState(0); // counts cart changes made in that panel
+  const [status, setStatus] = useState<Status>({ count: 0, total: 0, busy: false });
+  const [side, setSide] = usePanel("genie-menu", 1024, 1280);
+  const [dabba, setDabba] = usePanel("genie-dabba", 768, 768);
+  const small = () => { if (matchMedia("(max-width: 1023px)").matches) setSide(false); }; // the menu covers the chat there
+  const look = (v: View) => { small(); setView(v); };
+  const show = (next: string, messages: UIMessage[]) => { small(); setSeed(messages); setId(next); };
+  const fresh = () => show(crypto.randomUUID(), []);
+  const reopen = (old: string) => old === id ? small() : void api<{ messages: UIMessage[] }>(`/api/chat?id=${encodeURIComponent(old)}`).then((c) => show(old, c.messages), () => {});
   return (
-    <div className="flex h-dvh flex-col">
-      <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-2.5 max-md:px-3">
-        <p className="flex items-center gap-1.5 font-display text-2xl font-bold text-rani"><GenieArt className="size-8 max-sm:hidden" />Genie</p>
-        <button className="min-w-0 flex-1 truncate px-3 text-left text-sm text-muted hover:text-ink max-md:hidden" aria-label={`Genie always keeps to: ${guards.join(", ")}. Change in profile`} onClick={() => press({ kind: "profile" }, "My profile")}>{guards.join("  ·  ")}</button>
-        <nav className="flex gap-1.5 max-sm:gap-1 [&_button]:whitespace-nowrap max-sm:[&_button]:px-2 max-sm:[&_button]:text-sm">
-          <button className="btn-quiet" onClick={fresh}>New chat</button>
-          <button className="btn-quiet max-sm:hidden" onClick={() => press({ kind: "connect" }, "Use in Claude")}>Use in Claude</button>
-          <button className="btn-quiet" onClick={() => press({ kind: "profile" }, "My profile")}>Profile</button>
-          {!me.email && <button className="btn-quiet bg-blush! text-rani" onClick={() => press({ kind: "login" }, "Log in")}>Log in</button>}
-        </nav>
-      </header>
-      <Chat key={id} id={id} me={me} usual={usual} initial={seed} ask={ask} onNew={fresh} />
+    <div className="flex h-dvh">
+      <Sidebar me={me} usual={usual} chatId={id} busy={status.busy} open={side} onClose={() => setSide(false)} onNew={fresh} onOpen={reopen} onView={look} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-2 border-b border-line px-4 py-2.5 max-md:px-2">
+          <button className={`grid size-10 shrink-0 place-items-center rounded-xl hover:bg-mist ${side == null ? "xl:hidden" : side ? "lg:hidden" : ""}`} aria-label="Show menu" title="Show menu" aria-expanded={Boolean(side)} onClick={() => setSide(true)}><Icon name="menu" /></button>
+          <p className={`font-display text-2xl font-bold text-rani ${side == null ? "xl:hidden" : side ? "lg:hidden" : ""}`}>Genie</p>
+          <span className="flex-1" />
+          <button className="btn-quiet flex shrink-0 items-center gap-2 whitespace-nowrap" aria-label={dabba ? "Hide dabba" : `Show dabba${status.count ? `: ${status.count} item${status.count === 1 ? "" : "s"}, ${rupees(status.total)}` : ""}`} aria-expanded={dabba ?? undefined} aria-controls="dabba" onClick={() => setDabba(!dabba)}>
+            <Icon name="dabba" /><span>{!dabba && status.count ? `${status.count} · ${rupees(status.total)}` : <><span className="max-sm:hidden">{dabba ? "Hide" : "Show"} dabba</span><span className="sm:hidden">{dabba ? "Hide" : "Dabba"}</span></>}</span>
+          </button>
+          {!me.email && <button className="btn-quiet shrink-0 bg-blush! whitespace-nowrap text-rani" onClick={() => look({ kind: "login" })}>Log in</button>}
+        </header>
+        <Chat key={id} id={id} me={me} usual={usual} initial={seed} stale={stale} onNew={fresh} dabba={dabba} onStatus={setStatus} />
+      </div>
+      {view && <Panel view={view} me={me} usual={usual} onView={setView} onClose={() => setView(null)} onCart={() => setStale((n) => n + 1)} />}
     </div>
   );
 }
-const DIETS: Record<string, string> = { veg: "Vegetarian", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Eats everything" };
 
-type Ask = { cmd: Command; said: string; n: number };
-function Chat({ id, me, usual, initial, ask, onNew }: { id: string; me: Me; usual?: Usual; initial: UIMessage[]; ask: Ask | null; onNew: () => void }) {
-  const [cards, setCards] = useState<(Ask & { at: number })[]>([]); // answers from the app itself, shown between messages
+/**
+ * A panel the person can hide. Their choice is remembered where the panel sits beside the chat (from `beside` pixels);
+ * on smaller screens it starts closed. Null until the page has measured itself, so CSS decides the first paint.
+ */
+function usePanel(key: string, beside: number, startsOpen: number) {
+  const [open, set] = useState<boolean | null>(null);
+  useEffect(() => {
+    const saved = innerWidth >= beside ? localStorage.getItem(key) : null;
+    set(saved ? saved === "open" : innerWidth >= startsOpen);
+  }, [key, beside, startsOpen]);
+  return [open, (next: boolean) => { set(next); if (innerWidth >= beside) localStorage.setItem(key, next ? "open" : "hidden"); }] as const;
+}
+
+function Chat({ id, me, usual, initial, stale, onNew, dabba, onStatus }: { id: string; me: Me; usual?: Usual; initial: UIMessage[]; stale: number; onNew: () => void; dabba: boolean | null; onStatus: (s: Status) => void }) {
+  const [cards, setCards] = useState<{ cmd: Command; said: string; n: number; at: number }[]>([]); // answers from the app itself, shown between messages
   const [cart, setCart] = useState<Cart | null>(null);
   const [hour, setHour] = useState<number | null>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -73,8 +95,6 @@ function Chat({ id, me, usual, initial, ask, onNew }: { id: string; me: Me; usua
   };
   const run = (cmd: Command, said: string) => cmd.kind === "new" ? onNew() : setCards((c) => [...c, { cmd, said, n: Date.now(), at: chat.messages.length }]);
   const voice = useVoice(say);
-  const seen = useRef(ask?.n);
-  useEffect(() => { if (ask && ask.n !== seen.current) { seen.current = ask.n; run(ask.cmd, ask.said); } });
   useEffect(() => { // what they asked for before signing up
     const t = setTimeout(() => {
       const wish = sessionStorage.getItem(CRAVING);
@@ -84,7 +104,9 @@ function Chat({ id, me, usual, initial, ask, onNew }: { id: string; me: Me; usua
   }, []);
 
   const toolsDone = chat.messages.reduce((n, m) => n + m.parts.filter((p) => "state" in p && p.state === "output-available").length, 0);
-  useEffect(() => void refresh(), [refresh, toolsDone]);
+  useEffect(() => void refresh(), [refresh, toolsDone, stale]);
+  const count = cart?.items.reduce((n, i) => n + i.quantity, 0) ?? 0, total = cart?.total ?? 0;
+  useEffect(() => onStatus({ count, total, busy }), [count, total, busy, onStatus]);
   useEffect(() => { // friends in a group order change the cart from outside
     const t = setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
     return () => clearInterval(t);
@@ -97,16 +119,16 @@ function Chat({ id, me, usual, initial, ask, onNew }: { id: string; me: Me; usua
   const own = (at: number) => cards.filter((c) => c.at === at).map((c) => <Fragment key={c.n}><Said>{c.said}</Said><CommandCard cmd={c.cmd} me={me} onCommand={run} /></Fragment>);
 
   return (
-    <div className="grid min-h-0 flex-1 max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_23rem]">
-      <main className="flex min-h-0 flex-col">
+    <div className={`grid min-h-0 flex-1 max-md:grid-cols-[minmax(0,1fr)] max-md:grid-rows-[minmax(0,1fr)_auto] ${dabba === false ? "" : "md:grid-cols-[minmax(0,1fr)_21rem]"}`}>
+      <main className="@container flex min-h-0 min-w-0 flex-col">
         <div className="flex-1 overflow-y-auto"><div className="mx-auto min-h-full max-w-3xl space-y-4 px-5 py-6 max-md:px-4 max-md:py-4">
           {!chat.messages.length && !cards.length && (
             <div className="pt-[8vh] max-md:pt-4">
-              <h1 className="font-display text-5xl leading-none font-bold text-balance max-md:text-4xl">What are you hungry for, {me.name.split(" ")[0]}?</h1>
+              <h1 className="font-display text-4xl leading-none font-bold text-balance @xl:text-5xl">What are you hungry for, {me.name.split(" ")[0]}?</h1>
               <p className="mt-3 text-lg text-muted">Say it your way, in English or Hinglish. {me.allergens.length ? `Nothing with ${new Intl.ListFormat("en", { type: "disjunction" }).format(me.allergens.map((a) => a.replace("_", " ")))} gets in.` : ""}</p>
-              <div className="mt-7 grid min-h-44 grid-cols-3 gap-3 max-md:grid-cols-1 max-md:gap-2">
+              <div className="mt-7 grid min-h-44 gap-2 @xl:grid-cols-3 @xl:gap-3">
                 {hour != null && ideas(hour).map(([t, dish], i) => (
-                  <button key={t} style={{ animationDelay: `${i * 70}ms` }} className="card tap rise flex flex-col items-start gap-3 p-4 text-left font-medium hover:border-rani! max-md:flex-row max-md:items-center max-md:p-2.5" onClick={() => say(t)}><Dish name={dish} className="size-24 max-md:size-14" />{t}</button>
+                  <button key={t} style={{ animationDelay: `${i * 70}ms` }} className="card tap lift rise group flex items-center overflow-hidden text-left font-medium @xl:flex-col @xl:items-stretch" onClick={() => say(t)}><span className="grid shrink-0 place-items-center self-stretch p-2 @xl:h-36 @xl:p-0" style={{ background: tint(dish) }}><Dish name={dish} className="plate size-14 @xl:size-28" /></span><span className="px-3.5 py-2.5 leading-snug @xl:py-3.5">{t}</span></button>
                 ))}
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
@@ -123,15 +145,14 @@ function Chat({ id, me, usual, initial, ask, onNew }: { id: string; me: Me; usua
         </div></div>
         <Composer voice={voice} busy={busy} onSend={say} />
       </main>
-      <CartPanel cart={cart} busy={busy} placed={placed} onChange={refresh} onSay={say} />
+      <CartPanel shown={dabba} cart={cart} busy={busy} placed={placed} onChange={refresh} onSay={say} />
     </div>
   );
 }
 
 /** The cart is a dabba: one tier per dish. When the order goes through, the lid shuts and it leaves. */
-function CartPanel({ cart: now, busy: working, placed, onChange, onSay }: { cart: Cart | null; busy: boolean; placed?: string; onChange: () => Promise<void>; onSay: (t: string) => void }) {
+function CartPanel({ shown, cart: now, busy: working, placed, onChange, onSay }: { shown: boolean | null; cart: Cart | null; busy: boolean; placed?: string; onChange: () => Promise<void>; onSay: (t: string) => void }) {
   const [note, setNote] = useState("");
-  const [open, setOpen] = useState(false); // phones only: a full cart would push the chat off the screen
   const [leaving, setLeaving] = useState(false);
   const packed = useRef<Cart | null>(null);
   useEffect(() => { if (now?.items.length) packed.current = now; }, [now]);
@@ -143,15 +164,10 @@ function CartPanel({ cart: now, busy: working, placed, onChange, onSay }: { cart
   }, [placed]);
   const cart = leaving && packed.current ? packed.current : now, busy = working || leaving;
   const full = Boolean(cart?.items.length);
-  const count = cart?.items.reduce((n, i) => n + i.quantity, 0) ?? 0;
   const set = (dish_id: string, quantity: number) => api("/api/cart", "PATCH", { dish_id, quantity }).then(() => { setNote(""); return onChange(); }, (e) => setNote(e.message));
   return (
-    <aside aria-label="Cart" className="max-h-full overflow-x-clip overflow-y-auto border-l border-line bg-mist p-5 max-md:max-h-[58dvh] max-md:border-t max-md:border-l-0 max-md:px-4 max-md:py-1.5">
-      <button className="flex min-h-10 w-full items-center justify-between gap-3 text-left font-semibold md:hidden" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span>{count ? `Dabba: ${count} item${count === 1 ? "" : "s"}, ${rupees(cart!.total)}` : "Your dabba is empty"}</span>
-        {count > 0 && <span className="text-rani underline">{open ? "Hide" : "Show"}</span>}
-      </button>
-      <div className={open && count ? "" : "max-md:hidden"}>
+    <aside id="dabba" aria-label="Cart" className={`${shown == null ? "max-md:hidden" : shown ? "" : "hidden"} slide-in-right max-h-full overflow-x-clip overflow-y-auto border-l border-line bg-mist p-5 max-md:max-h-[52dvh] max-md:border-t max-md:border-l-0 max-md:px-4 max-md:py-3`}>
+      <div>
         <div className={`dabba ${leaving ? "leaving" : ""}`}>
           <Lid ajar={full && !leaving} />
           <span aria-hidden className="clip left-0.5" /><span aria-hidden className="clip right-0.5" />
@@ -161,7 +177,7 @@ function CartPanel({ cart: now, busy: working, placed, onChange, onSay }: { cart
             const by = cart!.added.filter((a) => a.name === i.name);
             return (
               <div key={i.dish_id} className="tier drop">
-                <div className="flex items-center gap-3"><Dish name={i.name} className="size-16" /><div className="min-w-0 flex-1">
+                <div className="flex items-center gap-3"><Dish name={i.name} className="plate size-16" /><div className="min-w-0 flex-1">
                 <div className="flex gap-2 leading-snug font-semibold"><VegMark type={i.veg_type} /><p>{i.name}</p></div>
                 {by.length > 0 && <p className="text-sm text-muted">{by.map((a) => `${a.quantity} from ${a.added_by}`).join(", ")}</p>}
                 <div className="mt-1.5 flex items-center gap-2">
@@ -180,8 +196,8 @@ function CartPanel({ cart: now, busy: working, placed, onChange, onSay }: { cart
             <div className="flex items-baseline justify-between font-display text-2xl font-bold"><span>Total</span><span key={cart!.total} className="bump tabular-nums">{rupees(cart!.total)}</span></div>
             <p className="text-muted">With you in about {cart!.eta_minutes} min</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button className="btn" disabled={busy} onClick={() => { setOpen(false); onSay("Show me the preview for my cart"); }}>Review order</button>
-              <button className="btn-quiet bg-white!" onClick={() => { setOpen(false); onSay("Invite friends"); }}>Invite friends</button>
+              <button className="btn" disabled={busy} onClick={() => onSay("Show me the preview for my cart")}>Review order</button>
+              <button className="btn-quiet bg-white!" onClick={() => onSay("Invite friends")}>Invite friends</button>
             </div>
           </div>
         )}
