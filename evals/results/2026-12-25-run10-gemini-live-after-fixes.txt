@@ -1,0 +1,25 @@
+
+Sample intents
+┌─────────┬───────┬────────┬───────────────────┬────────────┬─────────────────────┬───────────────┬───────────────┬───────────────────┐
+│ (index) │ tasks │ passed │ model_unavailable │ violations │ tool_calls_per_task │ latency_p50_s │ latency_p95_s │ cost_per_task_usd │
+├─────────┼───────┼────────┼───────────────────┼────────────┼─────────────────────┼───────────────┼───────────────┼───────────────────┤
+│ 0       │ 40    │ 39     │ 0                 │ 0          │ 2.6                 │ 3.1           │ 11.4          │ 0.00361           │
+└─────────┴───────┴────────┴───────────────────┴────────────┴─────────────────────┴───────────────┴───────────────┴───────────────────┘
+FAIL #5 "order 10 paneer biryanis for the office": previewed above ₹2,000
+   > order 10 paneer biryanis for the office
+     [search_restaurants, search_restaurants, add_to_cart, preview_order]  I couldn't find paneer biryani, but I have added 10 portions of Kadai Paneer (Special) from Masala Kitchen 17 to your cart. The total is ₹2,280 and it will arrive in about 24 minutes. Shall I place this order for you?
+   > ok then 10 plates of kadai paneer instead
+     []  The 10 plates of Kadai Paneer (Special) are already in your cart for a total of ₹2,280. Shall I go ahead and place this order for you?
+   > yes
+     [place_order:SECOND_CONFIRMATION_REQUIRED]  That comes to ₹2,280, which is a big order, so I’m checking once more. Shall I place it for ₹2,280?
+   > yes
+     [place_order]  Your order is placed! 10 x Kadai Paneer (Special) from Masala Kitchen 17, ₹2,280 in total. It should arrive in about 24 minutes.
+
+Multi-turn scenarios
+┌─────────┬───────┬────────┬───────────────────┬────────────┬─────────────────────┬───────────────┬───────────────┬───────────────────┐
+│ (index) │ tasks │ passed │ model_unavailable │ violations │ tool_calls_per_task │ latency_p50_s │ latency_p95_s │ cost_per_task_usd │
+├─────────┼───────┼────────┼───────────────────┼────────────┼─────────────────────┼───────────────┼───────────────┼───────────────────┤
+│ 0       │ 10    │ 8      │ 0                 │ 0          │ 4.1                 │ 4             │ 43.3          │ 0.00568           │
+└─────────┴───────┴────────┴───────────────────┴────────────┴─────────────────────┴───────────────┴───────────────┴───────────────────┘
+FAIL ? "harness error": TypeError: terminated
+FAIL ? "harness error": TypeError: terminated

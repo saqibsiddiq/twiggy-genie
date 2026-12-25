@@ -2,7 +2,7 @@
 
 **Live: [twiggy-genie-pi-liart.vercel.app](https://twiggy-genie-pi-liart.vercel.app)** (MCP endpoint: `/mcp`). Press **Try it now** for a private guest account; no sign-up needed.
 
-![Genie previewing an order: visible tool calls, the preview card, dishes to swap to, and the cart as a steel dabba](docs/genie.png)
+![Genie previewing an order: visible tool calls, the preview card, dishes to swap to, and the cart as an enamel dabba](docs/genie.png)
 
 Order food by asking for it, from Twiggy's own chat or from any MCP assistant. Three pieces in one Next.js app:
 
@@ -96,7 +96,30 @@ add users and close restaurants. Against a remote database, add `-- --testTimeou
 `evals/run.ts` talks to Genie over HTTP as the web app does, runs each request through preview, "yes" and order, then checks the
 real cart and order through MCP. Constraint checks read `data/dishes.json` directly, so a bug in our rules cannot hide itself.
 
-**Latest full run: 50 of 50** (`claude-haiku-5-5` through `npm run dev:claude`, 25 Dec 2026,
+### The live site, on Gemini
+
+Run against the deployed app on 25 Dec 2026, on the free tier (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup).
+
+| | Tasks | Success | Constraint violations | Tool calls per task | Latency per reply, p50 / p95 | Cost per task |
+|---|---|---|---|---|---|---|
+| Sample intents ([log](evals/results/2026-12-25-run10-gemini-live-after-fixes.txt)) | 40 | **39 (97.5%)** | **0** | 2.6 | 3.1 s / 11.4 s | $0.0036 |
+| Multi-turn scenarios ([log](evals/results/2026-12-25-run11-gemini-live-scenarios.txt)) | 10 | **10** | **0** | 5.7 | 4.9 s / 11.7 s | $0.0084 |
+
+These are two runs. In the first, 8 of the 10 scenarios passed and the other two never finished, because the laptop running the
+harness went to sleep. All 10 were then run again.
+
+- **The miss, #5**: nobody in that city sells paneer biryani. Genie put 10 kadai paneer in the cart and said so, but should have
+  asked first. It still waited for both yeses before ordering.
+
+The run before it scored 46 of 50, also with 0 violations ([log](evals/results/2026-12-25-run9-gemini-live-46.txt)). What changed:
+
+- **#16, #23** "jain food, gluten free": Gemini searched for a dish called "gluten free". Search now applies such words as rules.
+- **#4** "something nice": Gemini guessed a dish. Code now asks one question when a first message has nothing to search for.
+- **#5**: the second yes was requested without a question. Code now writes that message, with the amount.
+
+### The same agent on Claude, locally
+
+**50 of 50**, before the four fixes above (`claude-haiku-5-5` through `npm run dev:claude`, 25 Dec 2026,
 [log](evals/results/2026-12-25-run8-claude-chat-signup.txt)). An [earlier run](evals/results/2026-12-24-run7-claude-50.txt) also passed 50 of 50, and two before that passed 48 of 48
 ([one](evals/results/2026-12-24-run5-claude-full.txt), [two](evals/results/2026-12-24-run6-claude-final.txt)); S9 and S10 are new.
 
@@ -106,7 +129,7 @@ real cart and order through MCP. Constraint checks read `data/dishes.json` direc
 | Multi-turn scenarios | 10 | **10** | **0** | 5.3 | 4.1 s / 6.0 s | $0.0018 |
 
 Cost is an estimate from API list prices ($0.10 in, $0.01 cached, $0.50 out per million tokens). Model replies
-vary, so another run could miss one or two. **The live site runs on Gemini**, which has not had a full run on this code. Its results are below.
+vary, so another run could miss one or two.
 
 The first run on Claude scored 44 of 48, also with 0 violations ([log](evals/results/2026-12-24-run4-claude-before-prompt-fix.txt)):
 
