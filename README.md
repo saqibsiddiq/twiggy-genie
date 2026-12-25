@@ -32,8 +32,10 @@ personal plan must not serve other people.
 
 ## Get a test token
 
+These examples use the live site. For a local copy, use `http://localhost:3000` instead.
+
 ```bash
-curl -X POST http://localhost:3000/api/eval/token -H 'Content-Type: application/json' \
+curl -X POST https://twiggy-genie-pi-liart.vercel.app/api/eval/token -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # {"token":"twg_eval_..."}
 ```
@@ -46,7 +48,7 @@ People with an account get a 90-day token from **Use in Claude** in the app.
 **MCP Inspector**
 
 ```bash
-npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http --method tools/list --header "Authorization: Bearer $TOKEN"
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-pi-liart.vercel.app/mcp --transport http --method tools/list --header "Authorization: Bearer $TOKEN"
 ```
 
 **Claude Desktop** (`claude_desktop_config.json`; the app fills this in for you)
@@ -54,7 +56,7 @@ npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport 
 ```json
 { "mcpServers": { "twiggy": {
   "command": "npx",
-  "args": ["-y", "mcp-remote", "http://localhost:3000/mcp", "--header", "Authorization:${TWIGGY_AUTH}"],
+  "args": ["-y", "mcp-remote", "https://twiggy-genie-pi-liart.vercel.app/mcp", "--header", "Authorization:${TWIGGY_AUTH}"],
   "env": { "TWIGGY_AUTH": "Bearer twg_..." }
 } } }
 ```
@@ -62,7 +64,7 @@ npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport 
 **Cursor** (`.cursor/mcp.json`)
 
 ```json
-{ "mcpServers": { "twiggy": { "url": "http://localhost:3000/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-pi-liart.vercel.app/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
 ```
 
 ### Tools

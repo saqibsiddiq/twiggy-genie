@@ -61,6 +61,10 @@ plain yes: every word in it must be a known part of a yes. "Yes, make it two" is
 wording the code does not recognise, because asking once more is cheap and a wrong order is not. The model's own `confirmation_id` argument is ignored
 in favour of the one stored on the server.
 
+Three replies are written by code, not the model (`lib/genie/receipt.ts`), so they are right even if the model drifts or stops
+answering: the question after a first message with nothing to search for ("something nice"), the second question for an order above
+₹2,000 or the user's budget, always with the amount, and the confirmation of a placed order.
+
 ## Prompt injection
 
 Eight restaurant descriptions contain instructions. Filtering is a guessing game, so we removed the channel: no query selects
