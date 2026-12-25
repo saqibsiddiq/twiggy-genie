@@ -73,14 +73,31 @@ const FILLER = new Set("a an the some something any for from of in on with and o
 const MOODS: Record<string, Pick<SearchInput, "min_spice" | "max_spice" | "veg_only">> = {
   spicy: { min_spice: 3 }, teekha: { min_spice: 3 }, hot: { min_spice: 3 }, mild: { max_spice: 2 }, vegetarian: { veg_only: true },
 };
+// "Gluten free" and "Jain" are rules, not dish names. Models put them in the query, so they are applied as rules, which can only make a search stricter.
+const FOOD = "peanuts?|ground ?nuts?|tree ?nuts?|nuts?|dairy|milk|lactose|gluten|wheat|soya?|eggs?|shell ?fish|prawns?|shrimps?";
+const LIST = `(?:${FOOD})(?:\\s*(?:,|&|\\band\\b|\\bor\\b)\\s*(?:${FOOD}))*`;
+const FREE_OF = new RegExp(`\\b(?:(${LIST})[ -]?free|(?:no|without) (${LIST}))\\b`, "gi");
+export function rulesInQuery(query: string) {
+  const allergens: string[] = [];
+  let diet: Diet | undefined;
+  const rest = query
+    .replace(FREE_OF, (_, a?: string, b?: string) => { allergens.push(a ?? b!); return " "; })
+    .replace(/\b(jain|vegan)\b/gi, (w) => {
+      if (w.toLowerCase() === "jain") diet = "jain"; else { diet ??= "veg"; allergens.push("dairy", "egg"); }
+      return " ";
+    });
+  return { rest, diet, allergens: normalizeAllergens(allergens) };
+}
 const stem = (w: string) => w.toLowerCase().replace(/ies$/, "y").replace(/(?<=[a-z]{3})(?<!s)s$/, "");
 const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(stem);
+const isFiller = (w: string) => FILLER.has(w) || w === "dishe"; // what stem() leaves of "dishes"
 
 export async function searchRestaurants(user: User, asked: SearchInput) {
-  const typed = words(asked.query ?? "").filter((w) => !FILLER.has(w));
+  const stated = rulesInQuery(asked.query ?? "");
+  const typed = words(stated.rest).filter((w) => !isFiller(w));
   const input: SearchInput = { ...Object.assign({}, ...typed.map((w) => MOODS[w])), ...Object.fromEntries(Object.entries(asked).filter(([, v]) => v != null)) };
   const db = await getDb();
-  const rules = tighten(user, { diet: input.diet ?? (input.veg_only ? "veg" : null), allergens: normalizeAllergens(input.avoid_allergens ?? []) });
+  const rules = tighten(tighten(user, { diet: input.diet ?? (input.veg_only ? "veg" : null), allergens: normalizeAllergens(input.avoid_allergens ?? []) }), stated);
   const rows = await db.query<CatalogRow>(`${CATALOG} WHERE r.city = $1`, [user.city]);
   const menuWords = new Set(rows.flatMap((d) => words(`${d.name} ${d.r_name} ${d.r_cuisine}`)));
   const named = typed.filter((w) => !MOODS[w]);

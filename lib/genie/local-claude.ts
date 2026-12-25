@@ -9,8 +9,6 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { generateId, type UIMessage, type UIMessageChunk } from "ai";
 import { openTurn, type TurnOptions } from "./agent";
-import { replyLanguage } from "./limits";
-import { receipt } from "./receipt";
 
 /**
  * For development on your own machine: Genie runs on the Claude Code login you already have, with no API key.
@@ -52,6 +50,12 @@ function transcript(history: UIMessage[]) {
 export async function runLocalClaude(opts: TurnOptions, write: (chunk: UIMessageChunk) => void) {
   const started = Date.now();
   const turn = await openTurn(opts);
+  const ready = turn.scripted();
+  if (ready) {
+    const id = generateId();
+    for (const c of [{ type: "start" }, { type: "start-step" }, { type: "text-start", id }, { type: "text-delta", id, delta: ready }, { type: "text-end", id }, { type: "finish-step" }, { type: "finish", messageMetadata: { ms: Date.now() - started, queued_ms: 0 } }] as UIMessageChunk[]) write(c);
+    return turn.close();
+  }
   const server = await serveTools(turn);
 
   // The user's own login must be used, so settings inherited from a parent Claude session or an API key are dropped.
@@ -89,8 +93,8 @@ export async function runLocalClaude(opts: TurnOptions, write: (chunk: UIMessage
           try { output = JSON.parse(raw); } catch { output = { error: { code: "TOOL_FAILED", message: raw } }; }
           write({ type: "tool-output-available", toolCallId: b.tool_use_id, output, dynamic: true });
         }
-        const order = turn.placed();
-        if (order) { say(receipt(order, replyLanguage(opts.text))); endText(); return; }
+        const said = turn.scripted();
+        if (said) { say(said); endText(); return; }
       }
       if (e.type === "result") { result = e; return; }
     }
@@ -99,7 +103,7 @@ export async function runLocalClaude(opts: TurnOptions, write: (chunk: UIMessage
     write({ type: "start" });
     write({ type: "start-step" });
     await Promise.race([read(), failed]);
-    if (!turn.placed() && (!result || result.is_error)) throw new Error(timedOut ? "Claude took too long." : String(result?.result || errors || "Claude Code stopped early.").slice(0, 500));
+    if (!turn.scripted() && (!result || result.is_error)) throw new Error(timedOut ? "Claude took too long." : String(result?.result || errors || "Claude Code stopped early.").slice(0, 500));
     write({ type: "finish-step" });
     const u = result?.usage ?? {};
     const cached = u.cache_read_input_tokens ?? 0;

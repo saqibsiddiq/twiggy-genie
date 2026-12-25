@@ -2,13 +2,13 @@ import { createGoogle } from "@ai-sdk/google";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { convertToModelMessages, dynamicTool, isStepCount, jsonSchema, streamText, wrapLanguageModel, type ToolSet, type UIMessage } from "ai";
-import { cartContributors, viewCart, type OrderView, type User } from "../commerce";
+import { cartContributors, viewCart, type User } from "../commerce";
 import { buildMcpServer } from "../mcp";
 import { tighten } from "../rules";
-import { freshState, placeBlockedBecause, replyLanguage, startTurn, type GenieState } from "./limits";
+import { freshState, isVague, placeBlockedBecause, replyLanguage, startTurn, type GenieState } from "./limits";
 import { models, pacedFetch } from "./pace";
 import { systemPrompt } from "./prompt";
-import { asModelStream, receipt } from "./receipt";
+import { asModelStream, askAgain, askWhat, receipt } from "./receipt";
 
 export const modelKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
 
@@ -49,7 +49,8 @@ export async function openTurn(opts: TurnOptions) {
   await buildMcpServer(user).connect(serverSide);
   await client.connect(clientSide);
 
-  let placed: OrderView | undefined;
+  // A reply that code writes instead of the model. A vague first message gets one question; after that the model carries the talk.
+  let scripted = state.turn === 1 && isVague(text) ? askWhat(replyLanguage(text)) : undefined;
   // Models may ask for add_to_cart and preview_order in one step. Run calls strictly one after another.
   let queue: Promise<unknown> = Promise.resolve();
   const inOrder = <T,>(fn: () => Promise<T>) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
@@ -71,15 +72,18 @@ export async function openTurn(opts: TurnOptions) {
       else await save({ pending: undefined, blockedBy: out.error?.code === "OVER_STATED_BUDGET" ? "max_total" : out.error?.code === "TOO_SLOW" ? "max_eta_minutes" : undefined });
     }
     if (name === "place_order") {
-      if (out.error?.code === "SECOND_CONFIRMATION_REQUIRED") await save({ pending: { id: out.error.confirmation_id, turn: state.turn, total: out.error.total } });
-      else if (!res.isError) { placed = out; await save({ ...freshState(), turn: state.turn }); } // limits belonged to that order
+      if (out.error?.code === "SECOND_CONFIRMATION_REQUIRED") {
+        await save({ pending: { id: out.error.confirmation_id, turn: state.turn, total: out.error.total } });
+        scripted = askAgain(out.error.total, replyLanguage(text));
+      }
+      else if (!res.isError) { scripted = receipt(out, replyLanguage(text)); await save({ ...freshState(), turn: state.turn }); } // limits belonged to that order
       else await save({ pending: undefined });
     }
     if (name === "add_to_cart" || name === "update_cart") await save({ pending: undefined });
     return out;
   });
   return {
-    call, tools: (await client.listTools()).tools, placed: () => placed, close: () => client.close(),
+    call, tools: (await client.listTools()).tools, scripted: () => scripted, close: () => client.close(),
     instructions: systemPrompt(user, await viewCart(user), state, text, (await cartContributors(user)).length > 0),
   };
 }
@@ -95,7 +99,7 @@ export async function runGenie(opts: TurnOptions) {
   return streamText({
     model: wrapLanguageModel({
       model: createGoogle({ apiKey: modelKey(), fetch: pacedFetch })(models()[0]!),
-      middleware: { specificationVersion: "v4", wrapStream: async ({ doStream }) => { const o = turn.placed(); return o ? { stream: asModelStream(receipt(o, replyLanguage(text))) } : doStream(); } },
+      middleware: { specificationVersion: "v4", wrapStream: async ({ doStream }) => { const said = turn.scripted(); return said ? { stream: asModelStream(said) } : doStream(); } },
     }),
     instructions: turn.instructions,
     messages: await convertToModelMessages(opts.history.slice(-16), { ignoreIncompleteToolCalls: true }),

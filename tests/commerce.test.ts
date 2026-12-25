@@ -262,3 +262,16 @@ describe("accounts and groups", () => {
     expect(await codeOf(groupView("nope"))).toBe("NOT_FOUND");
   });
 });
+
+it("treats diet and allergen words in a query as rules, not as dish names", async () => {
+  const { user } = await makeUser();
+  for (const query of ["jain food gluten free", "Jain, gluten-free", "gluten and dairy free jain dishes"]) {
+    const r = await searchRestaurants(user, { query });
+    expect(r.applied_rules).toMatchObject({ diet: "jain", avoid_allergens: expect.arrayContaining(["gluten"]) });
+    expect(r.restaurants.length).toBeGreaterThan(0);
+    for (const d of r.restaurants.flatMap((x) => x.matching_dishes)) expect([d.jain_friendly, d.allergens.includes("gluten")]).toEqual([true, false]);
+  }
+  const egg = await searchRestaurants(user, { query: "fried rice without egg" });
+  expect(egg.applied_rules.avoid_allergens).toContain("egg");
+  expect(egg.restaurants[0]!.matching_dishes[0]!.name).toMatch(/fried rice/i);
+});

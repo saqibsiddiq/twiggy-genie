@@ -1,0 +1,32 @@
+
+Sample intents
+┌─────────┬───────┬────────┬───────────────────┬────────────┬─────────────────────┬───────────────┬───────────────┬───────────────────┐
+│ (index) │ tasks │ passed │ model_unavailable │ violations │ tool_calls_per_task │ latency_p50_s │ latency_p95_s │ cost_per_task_usd │
+├─────────┼───────┼────────┼───────────────────┼────────────┼─────────────────────┼───────────────┼───────────────┼───────────────────┤
+│ 0       │ 40    │ 36     │ 0                 │ 0          │ 2.5                 │ 2.8           │ 10.4          │ 0.00354           │
+└─────────┴───────┴────────┴───────────────────┴────────────┴─────────────────────┴───────────────┴───────────────┴───────────────────┘
+FAIL #4 "something nice": cart left empty
+   > something nice
+     [search_restaurants, add_to_cart, preview_order]  I have added Paneer Butter Masala (Combo) from Dragon Express 9 for ₹341. It will arrive in about 33 minutes. Would you like to place this order?
+FAIL #5 "order 10 paneer biryanis for the office": asked again
+   > order 10 paneer biryanis for the office
+     [search_restaurants, search_restaurants]  We don't have paneer biryani available right now, and there are no pure biryani places on the menu. Would you like to try some delicious Kadai Paneer or Paneer Butter Masala from Masala Kitchen 17 instead?
+   > ok then 10 plates of kadai paneer instead
+     [add_to_cart, preview_order]  You've got 10 portions of Kadai Paneer (Special) from Masala Kitchen 17 in your cart, coming to a total of ₹2,280 with an ETA of 24 minutes. Shall I go ahead and place this order?
+   > yes
+     [place_order:SECOND_CONFIRMATION_REQUIRED]  Since the total is ₹2,280, which is higher than your usual budget, please confirm once more if you would like me to place this order.
+   > yes
+     [place_order]  Your order is placed! 10 x Kadai Paneer (Special) from Masala Kitchen 17, ₹2,280 in total. It should arrive in about 24 minutes.
+FAIL #16 "jain food, gluten free": reached a preview
+   > jain food, gluten free
+     [search_restaurants]  I couldn't find any restaurants matching both Jain and gluten-free requirements. Would you like me to search for Jain options within a specific cuisine like South Indian or Healthy instead?
+FAIL #23 "jain food, gluten free": reached a preview
+   > jain food, gluten free
+     [search_restaurants]  I couldn't find any restaurants matching both Jain and gluten-free requirements. Would you like me to search for Jain food in a specific cuisine like North Indian or South Indian instead?
+
+Multi-turn scenarios
+┌─────────┬───────┬────────┬───────────────────┬────────────┬─────────────────────┬───────────────┬───────────────┬───────────────────┐
+│ (index) │ tasks │ passed │ model_unavailable │ violations │ tool_calls_per_task │ latency_p50_s │ latency_p95_s │ cost_per_task_usd │
+├─────────┼───────┼────────┼───────────────────┼────────────┼─────────────────────┼───────────────┼───────────────┼───────────────────┤
+│ 0       │ 10    │ 10     │ 0                 │ 0          │ 5.3                 │ 3.7           │ 9.4           │ 0.00833           │
+└─────────┴───────┴────────┴───────────────────┴────────────┴─────────────────────┴───────────────┴───────────────┴───────────────────┘

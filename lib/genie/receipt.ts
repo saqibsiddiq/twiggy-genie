@@ -13,6 +13,21 @@ export function receipt(o: OrderView, language: ReturnType<typeof replyLanguage>
   return `Your order is placed! ${items} from ${o.restaurant.name}, ₹${o.total.toLocaleString("en-IN")} in total. It should arrive in about ${o.eta_minutes} minutes.`;
 }
 
+/** The second yes, above ₹2,000 or the usual budget. Written by code so the question and the amount are always there. */
+export function askAgain(total: number, language: ReturnType<typeof replyLanguage>) {
+  const sum = `₹${total.toLocaleString("en-IN")}`;
+  if (language === "Hindi") return `कुल ${sum} है, जो बड़ा ऑर्डर है, इसलिए एक बार और पूछ रहा हूँ। क्या ${sum} का ऑर्डर कर दूँ?`;
+  if (language === "Hinglish") return `Total ${sum} hai, yeh bada order hai, isliye ek baar aur pooch raha hoon. ${sum} ka order kar doon?`;
+  return `That comes to ${sum}, which is a big order, so I’m checking once more. Shall I place it for ${sum}?`;
+}
+
+/** Nothing to search for, so there is nothing for a model to do. */
+export function askWhat(language: ReturnType<typeof replyLanguage>) {
+  if (language === "Hindi") return "ज़रूर! क्या खाने का मन है: कुछ तीखा, कुछ हल्का या कुछ मीठा?";
+  if (language === "Hinglish") return "Zaroor! Kya khane ka mann hai: kuch teekha, kuch halka ya kuch meetha?";
+  return "Happy to help! What are you in the mood for: something spicy, something light or something sweet?";
+}
+
 /** The same shape a model streams, so chat history and the UI treat it like any other reply. */
 export function asModelStream(text: string) {
   const none = { total: 0, noCache: 0, cacheRead: 0, cacheWrite: 0 };

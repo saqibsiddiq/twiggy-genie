@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import * as shop from "@/lib/commerce";
 import { openTurn, runGenie } from "@/lib/genie/agent";
-import { freshState, type GenieState } from "@/lib/genie/limits";
+import { freshState, isVague, type GenieState } from "@/lib/genie/limits";
 import { dish, makeUser } from "./helpers";
 
 afterEach(() => { vi.unstubAllGlobals(); delete process.env.GEMINI_API_KEY; });
@@ -44,4 +44,40 @@ it("does not let a yes reach an old preview once the talk has moved to other dis
   await say("what desserts are there?", "search_restaurants", { cuisine: "Desserts" });
   expect((await say("yes", "place_order")).error.code).toBe("AWAITING_USER_YES");
   expect((await shop.pastOrders(user)).recent_orders).toEqual([]);
+});
+
+/** Runs one turn where the model may answer only `replies` times. */
+async function turnWith(user: shop.User, text: string, state: GenieState, replies: object[]) {
+  let calls = 0;
+  process.env.GEMINI_API_KEY = "test";
+  vi.stubGlobal("fetch", async () => {
+    const part = replies[calls++];
+    if (!part) throw new Error("the model is down");
+    return new Response(`data: ${JSON.stringify({ candidates: [{ content: { role: "model", parts: [part] }, finishReason: "STOP" }] })}\n\n`, { headers: { "Content-Type": "text/event-stream" } });
+  });
+  const result = await runGenie({ user, text, history: [{ id: "1", role: "user", parts: [{ type: "text", text }] }], state, saveState: async () => {} });
+  return { reply: await result.text, calls };
+}
+
+it("asks one question about a vague first message, without a model call", async () => {
+  const { user } = await makeUser();
+  const { reply, calls } = await turnWith(user, "something nice", freshState(), []);
+  expect(calls).toBe(0);
+  expect(reply).toMatch(/\?$/);
+  expect((await shop.viewCart(user)).items).toEqual([]);
+});
+
+it.each(["something nice", "I'm hungry", "hi, i am so hungry!", "get me something good", "kuch accha khilao"])("sees '%s' as vague", (t) => expect(isVague(t)).toBe(true));
+it.each(["something spicy", "something nice under 300", "good biryani", "yes", "something sweet", "healthy food", "I'm hungry, get me a dosa"])("sees '%s' as a request", (t) => expect(isVague(t)).toBe(false));
+
+it("asks for the second yes in code, with the amount, and orders nothing", async () => {
+  const { user } = await makeUser();
+  const d = await dish("d.price BETWEEN 250 AND 400");
+  await shop.addToCart(user, { dish_id: d.id, quantity: 10 });
+  const preview = await shop.previewOrder(user, {});
+  const { reply, calls } = await turnWith(user, "yes", { ...freshState(), turn: 1, pending: { id: preview.confirmation_id, turn: 1 } }, [{ functionCall: { name: "place_order", args: {} } }]);
+  expect(calls).toBe(1);
+  expect(reply).toContain(`₹${preview.total.toLocaleString("en-IN")}`);
+  expect(reply).toMatch(/\?$/);
+  await expect(shop.trackOrder(user)).rejects.toThrow();
 });

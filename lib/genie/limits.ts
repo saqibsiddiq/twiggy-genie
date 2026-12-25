@@ -72,6 +72,10 @@ export function isPlainYes(text: string, total?: number): boolean {
   return words.some(yes) && words.every((w) => yes(w) || HARMLESS.has(w) || (total != null && w === String(total)));
 }
 
+/** "Something nice", "I'm hungry": no dish, taste, meal or price to search for. Must match the whole message, so any detail makes it a request. */
+export const isVague = (text: string) =>
+  /^(?:(?:hi|hey|hello|genie|please|i want|i need|get me|give me|order(?: me)?|mujhe|bhai|yaar)[\s,]+)*(?:(?:some(?:thing)?|any(?:thing)?|kuch) (?:nice|good|tasty|yummy|delicious|food|to eat|accha|achha|badhiya)(?: (?:food|to eat|khana|chahiye|khilao))?|(?:i(?:['’]?m| am) |very |so |really )*hungry|(?:bahut )?bhoo?kh? lagi(?: hai)?|food|kuch khana hai)[\s.!]*$/i.test(text.trim());
+
 /** Small models drift into Hinglish because the domain is Indian food, so code decides the language. */
 export function replyLanguage(text: string): "Hindi" | "Hinglish" | "English" {
   if (/[\u0900-\u097F]/.test(text)) return "Hindi";
