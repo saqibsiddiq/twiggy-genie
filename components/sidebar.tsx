@@ -36,7 +36,7 @@ export function Sidebar({ me, usual, chatId, busy, open, onClose, onNew, onOpen,
           {item("orders", "Past orders", () => onView({ kind: "orders" }))}
           {usual && item("usual", "Order my usual", () => onView({ kind: "usual" }))}
           {item("friends", "Invite friends", () => onView({ kind: "invite" }))}
-          {item("claude", "Use in Claude", () => onView({ kind: "connect" }))}
+          {item("apps", "Use in other AI apps", () => onView({ kind: "connect" }))}
         </nav>
         <div className="mt-4 min-h-0 flex-1 overflow-y-auto px-2">
           {past.length > 0 && <h2 className="px-3 pb-1 text-sm font-medium text-muted">Your chats</h2>}

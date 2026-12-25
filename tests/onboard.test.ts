@@ -27,3 +27,10 @@ describe("requests the app answers itself", () => {
   ])("%s", (t, want) => expect(readCommand(t)).toEqual(want));
   it.each(["biryani and log out", "change my order", "make it two", "yes", "something under my budget", "change the address on my order"])("leaves to Genie: %s", (t) => expect(readCommand(t)).toBeNull());
 });
+
+it.each(["use in claude", "use in ChatGPT", "connect gemini", "Use in other AI apps", "connect to cursor", "mcp token"])("opens the connect card for '%s'", (t) => {
+  expect(readCommand(t)).toEqual({ kind: "connect" });
+});
+it.each(["order from Desi Kitchen 74", "use my usual address", "order from another restaurant"])("leaves '%s' to Genie", (t) => {
+  expect(readCommand(t)?.kind).not.toBe("connect");
+});

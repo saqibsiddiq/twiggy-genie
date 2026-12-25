@@ -65,6 +65,10 @@ Three replies are written by code, not the model (`lib/genie/receipt.ts`), so th
 answering: the question after a first message with nothing to search for ("something nice"), the second question for an order above
 ₹2,000 or the user's budget, always with the amount, and the confirmation of a placed order.
 
+One order comes from one restaurant. When someone asks for dishes that no single restaurant has, Genie previews the first part and
+saves the rest with `save_for_next_order`, a tool only Genie has. Once the first order is placed, code offers the rest. That "yes" only
+starts the next search: there is no preview for it to confirm, so the second order needs its own. Stated limits carry over.
+
 ## Prompt injection
 
 Eight restaurant descriptions contain instructions. Filtering is a guessing game, so we removed the channel: no query selects

@@ -9,6 +9,8 @@ export interface GenieState {
   pending?: { id: string; turn: number; total?: number };
   /** Which limit blocked the last preview. A yes to "is ₹340 ok?" lifts it. */
   blockedBy?: "max_total" | "max_eta_minutes";
+  /** What the user also asked for from another restaurant. Offered once the current order is placed, for the one turn in `due`. */
+  next?: { request: string; due?: number };
 }
 export const freshState = (): GenieState => ({ turn: 0, limits: { avoid_allergens: [] } });
 
@@ -86,7 +88,9 @@ export function replyLanguage(text: string): "Hindi" | "Hinglish" | "English" {
 export function startTurn(state: GenieState, text: string): GenieState {
   const limits = readLimits(text, state.limits);
   if (state.blockedBy && isPlainYes(text)) delete limits[state.blockedBy];
-  return { ...state, turn: state.turn + 1, limits, blockedBy: undefined };
+  const turn = state.turn + 1;
+  const next = state.next?.due != null && state.next.due < turn ? undefined : state.next; // they answered, or moved on
+  return { ...state, turn, limits, blockedBy: undefined, next };
 }
 
 /** The gate in front of place_order. Returns why it must not run, or null when it may. */

@@ -74,7 +74,7 @@ export function readCommand(text: string): Command | null {
   if (/^(?:(?:log|sign) ?(?:me )?in(?: to my account)?|(?:switch|use) (?:my )?(?:other )?account|i(?: already)? have an account)$/i.test(t)) return { kind: "login" };
   if (/^(?:new chat|start (?:over|again)|clear (?:the )?chat)$/i.test(t)) return { kind: "new" };
   if (/^(?:invite (?:my )?friends?|(?:start a )?group order|share (?:my |the )?(?:cart|dabba))$/i.test(t)) return { kind: "invite" };
-  if (/^(?:use (?:this |genie |twiggy )?(?:in|with) claude|connect (?:to )?claude|mcp token)$/i.test(t)) return { kind: "connect" };
+  if (/^(?:(?:use|order from) (?:this |genie |twiggy )?(?:in |with |from )?(?:claude|chat ?gpt|gemini|cursor|vs ?code|(?:other|another|my) (?:ai )?(?:apps?|assistants?))|connect (?:to )?(?:claude|chat ?gpt|gemini|cursor|vs ?code|(?:other|another|my) (?:ai )?(?:apps?|assistants?))|mcp token)$/i.test(t)) return { kind: "connect" };
   if (/^(?:save my (?:account|profile|details)|create (?:an|my) account|sign ?up)$/i.test(t)) return { kind: "save" };
   if (/^(?:(?:show|open|edit|change|update|see) )?(?:me )?my (?:profile|details|account)$|^profile$|^what do you know about me$/i.test(t)) return { kind: "profile" };
   const m = t.match(/^(?:change|update|edit|set|correct) (?:my |the )?(?:delivery |food |usual )?(diet|allerg(?:y|ies|ens?)|city|address|location|budget)(?: (?:to|as|:) (.+))?$/i);

@@ -41,7 +41,7 @@ curl -X POST https://twiggy-genie-pi-liart.vercel.app/api/eval/token -H 'Content
 ```
 
 Each call creates a new user with that profile. The token lasts two days and works as the bearer token for `/mcp` and `/api/*`.
-People with an account get a 90-day token from **Use in Claude** in the app.
+People with an account get a 90-day token from **Use in other AI apps** in the app, with the settings for Claude Desktop, Cursor, VS Code, Gemini CLI and Codex filled in.
 
 ## Connect an MCP client
 
@@ -66,6 +66,29 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-pi-liart.vercel.a
 ```json
 { "mcpServers": { "twiggy": { "url": "https://twiggy-genie-pi-liart.vercel.app/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
 ```
+
+**VS Code** (`.vscode/mcp.json`)
+
+```json
+{ "servers": { "twiggy": { "type": "http", "url": "https://twiggy-genie-pi-liart.vercel.app/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
+```
+
+**Gemini CLI** (`~/.gemini/settings.json`)
+
+```json
+{ "mcpServers": { "twiggy": { "httpUrl": "https://twiggy-genie-pi-liart.vercel.app/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
+```
+
+**Codex** (`~/.codex/config.toml`)
+
+```toml
+[mcp_servers.twiggy]
+url = "https://twiggy-genie-pi-liart.vercel.app/mcp"
+http_headers = { Authorization = "Bearer twg_..." }
+```
+
+Any other client works if it speaks Streamable HTTP and can send a header. ChatGPT's connectors accept only OAuth or no login, so
+they cannot connect yet.
 
 ### Tools
 
@@ -106,6 +129,8 @@ Run against the deployed app on 25 Dec 2026, on the free tier (`gemini-3.5-flash
 |---|---|---|---|---|---|---|
 | Sample intents ([log](evals/results/2026-12-25-run10-gemini-live-after-fixes.txt)) | 40 | **39 (97.5%)** | **0** | 2.6 | 3.1 s / 11.4 s | $0.0036 |
 | Multi-turn scenarios ([log](evals/results/2026-12-25-run11-gemini-live-scenarios.txt)) | 10 | **10** | **0** | 5.7 | 4.9 s / 11.7 s | $0.0084 |
+
+Scenario S11 (two restaurants, two orders) was added after these runs. It passed with Claude locally, along with the other ten.
 
 These are two runs. In the first, 8 of the 10 scenarios passed and the other two never finished, because the laptop running the
 harness went to sleep. All 10 were then run again.
@@ -262,4 +287,5 @@ never reaches a model and no menu text can change someone's allergies or address
 - An MCP server cannot prove that a person saw the preview in someone else's client. See ARCHITECTURE.md.
 - Addresses are not geocoded. ETA uses the city centre.
 - Stated limits are read with patterns. An unusual phrasing falls back to the model, while the profile rules always hold.
-- Limits stated in a chat reset once an order is placed.
+- Limits stated in a chat reset once an order is placed, unless the same request still has a second order to come.
+- One order comes from one restaurant. Dishes from two restaurants become two orders, back to back, each with its own preview and yes.

@@ -1,7 +1,7 @@
 "use client";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, rupees, type Me } from "./api";
 import { GenieArt, Lid } from "./art";
 import { Icon, VegMark } from "./bits";
@@ -9,6 +9,7 @@ import { CommandCard } from "./cards";
 import { Composer, Said } from "./composer";
 import { Message } from "./messages";
 import { Dish, tint } from "./dish";
+import { fly } from "./fly";
 import { Panel, type Usual, type View } from "./panel";
 import { Sidebar } from "./sidebar";
 import { useVoice } from "./voice";
@@ -128,7 +129,7 @@ function Chat({ id, me, usual, initial, stale, onNew, dabba, onStatus }: { id: s
               <p className="mt-3 text-lg text-muted">Say it your way, in English or Hinglish. {me.allergens.length ? `Nothing with ${new Intl.ListFormat("en", { type: "disjunction" }).format(me.allergens.map((a) => a.replace("_", " ")))} gets in.` : ""}</p>
               <div className="mt-7 grid min-h-44 gap-2 @xl:grid-cols-3 @xl:gap-3">
                 {hour != null && ideas(hour).map(([t, dish], i) => (
-                  <button key={t} style={{ animationDelay: `${i * 70}ms` }} className="card tap lift rise group flex items-center overflow-hidden text-left font-medium @xl:flex-col @xl:items-stretch" onClick={() => say(t)}><span className="grid shrink-0 place-items-center self-stretch p-2 @xl:h-36 @xl:p-0" style={{ background: tint(dish) }}><Dish name={dish} className="plate size-14 @xl:size-28" /></span><span className="px-3.5 py-2.5 leading-snug @xl:py-3.5">{t}</span></button>
+                  <button key={t} style={{ animationDelay: `${i * 70}ms` }} className="card tap lift rise group flex items-center overflow-hidden text-left font-medium @xl:flex-col @xl:items-stretch" onClick={() => say(t)}><span className="grid shrink-0 place-items-center self-stretch p-2 @xl:h-36 @xl:p-0" style={{ background: tint(dish) }}><Dish name={dish} className="plate plate-in size-14 @xl:size-28" /></span><span className="px-3.5 py-2.5 leading-snug @xl:py-3.5">{t}</span></button>
                 ))}
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
@@ -139,7 +140,7 @@ function Chat({ id, me, usual, initial, stale, onNew, dabba, onStatus }: { id: s
           )}
           {chat.messages.map((m, i) => <Fragment key={m.id}>{own(i)}<Message m={m} last={i === chat.messages.length - 1} busy={busy} fresh={!old.has(m.id)} cart={cart?.items} onSay={say} /></Fragment>)}
           {own(chat.messages.length)}
-          {busy && <p role="status" className="flex items-center gap-2 text-muted"><GenieArt mood="thinking" className="size-9 text-rani" />Genie is working</p>}
+          {busy && <p role="status" className="flex items-center gap-2 text-muted"><GenieArt mood="thinking" className="cooking size-9 text-rani" /><span className="shimmer">Genie is working</span></p>}
           {chat.error && <p role="alert" className="text-chilli">{chat.error.message.startsWith("{") ? "That did not go through. Please try again." : chat.error.message}</p>}
           <div ref={end} />
         </div></div>
@@ -162,6 +163,14 @@ function CartPanel({ shown, cart: now, busy: working, placed, onChange, onSay }:
     const t = setTimeout(() => { setLeaving(false); packed.current = null; }, 1900);
     return () => clearTimeout(t);
   }, [placed]);
+  const had = useRef<Set<string> | null>(null), worked = useRef(0);
+  useEffect(() => { if (working) worked.current = Date.now(); }, [working]);
+  useLayoutEffect(() => { // what Genie just added flies in from the chat
+    if (!now) return;
+    const before = had.current;
+    had.current = new Set(now.items.map((i) => i.dish_id));
+    if (before && (working || Date.now() - worked.current < 2500)) now.items.filter((i) => !before.has(i.dish_id)).forEach((i, n) => fly(i.dish_id, n));
+  }, [now]);
   const cart = leaving && packed.current ? packed.current : now, busy = working || leaving;
   const full = Boolean(cart?.items.length);
   const set = (dish_id: string, quantity: number) => api("/api/cart", "PATCH", { dish_id, quantity }).then(() => { setNote(""); return onChange(); }, (e) => setNote(e.message));
@@ -176,7 +185,7 @@ function CartPanel({ shown, cart: now, busy: working, placed, onChange, onSay }:
           {full && cart!.items.map((i) => {
             const by = cart!.added.filter((a) => a.name === i.name);
             return (
-              <div key={i.dish_id} className="tier drop">
+              <div key={i.dish_id} data-tier={i.dish_id} className="tier drop">
                 <div className="flex items-center gap-3"><Dish name={i.name} className="plate size-16" /><div className="min-w-0 flex-1">
                 <div className="flex gap-2 leading-snug font-semibold"><VegMark type={i.veg_type} /><p>{i.name}</p></div>
                 {by.length > 0 && <p className="text-sm text-muted">{by.map((a) => `${a.quantity} from ${a.added_by}`).join(", ")}</p>}

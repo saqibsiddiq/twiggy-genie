@@ -10,7 +10,7 @@ import { Preview, REFUSED, Tracker } from "./messages";
 export type Usual = { dish_id: string; name: string; restaurant: string };
 /** What a menu button opens. Commands are the same cards that typing in the chat brings up. */
 export type View = Command | { kind: "track"; id?: string } | { kind: "orders" } | { kind: "usual" };
-const TITLES: Record<View["kind"], string> = { track: "Track my order", orders: "Past orders", usual: "My usual", invite: "Invite friends", connect: "Use in Claude", profile: "Profile", save: "Save my account", login: "Log in", logout: "Log out", new: "New chat" };
+const TITLES: Record<View["kind"], string> = { track: "Track my order", orders: "Past orders", usual: "My usual", invite: "Invite friends", connect: "Use in other AI apps", profile: "Profile", save: "Save my account", login: "Log in", logout: "Log out", new: "New chat" };
 
 /** Opens over the chat and leaves it exactly as it was: nothing here is sent to Genie or saved as a message. */
 export function Panel({ view, me, usual, onView, onClose, onCart }: { view: View; me: Me; usual?: Usual; onView: (v: View) => void; onClose: () => void; onCart: () => void }) {

@@ -32,6 +32,7 @@ export function Ride({ at, cancelled }: { at: number; cancelled: boolean }) {
       <defs><linearGradient id="r-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fbe9dc" /><stop offset="1" stopColor="#fdf6ee" /></linearGradient></defs>
       <rect width="440" height="178" fill="url(#r-sky)" />
       <circle cx="232" cy="66" r="30" fill="#f7c989" />
+      <g fill="#fff" opacity=".85"><path className="cloud" d="M120 44a10 10 0 0 1 19-5 9 9 0 0 1 15 5 6 6 0 0 1 0 11h-32a6 6 0 0 1-2-11Z" /><path className="cloud slow" d="M286 34a8 8 0 0 1 15-4 7 7 0 0 1 12 4 5 5 0 0 1 0 9h-26a5 5 0 0 1-1-9Z" /></g>
       <path d="M96 140V88h26V70h22v28h20V62h12l8-12 8 12h12v40h24V84h30v24h18V74h34v66Z" fill="#ecd9cb" />
       {/* kitchen */}
       <path d="M0 40h88v104H0Z" fill="#b3124e" /><path d="M10 84h50v34H10Z" fill="#ffe2a0" />

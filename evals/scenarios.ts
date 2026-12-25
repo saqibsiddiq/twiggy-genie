@@ -95,6 +95,24 @@ export const scenarios: { id: string; about: string; profile: any; run: (s: Sess
     },
   },
   {
+    id: "S11", about: "dishes from two restaurants become two orders, each with its own yes", profile: { ...nonveg, city: "Mumbai", allergens: ["peanut"] },
+    run: async (s) => {
+      const t = await s.say("get me a masala dosa and also a veg dum biryani");
+      const first = (await cart(s)).items;
+      await s.say("yes");
+      const one = await s.order();
+      const early = (await cart(s)).items.length;
+      const u = await s.say("yes");
+      const second = (await cart(s)).items;
+      const still = await s.order();
+      await s.say("yes");
+      const two = await s.order();
+      const both = [...first, ...second].map((i) => i.name).join();
+      return [["first preview", previewed(t)], ["first order placed", Boolean(one)], ["nothing added on its own", early === 0], ["second preview", previewed(u)],
+        ["second waited for its own yes", still?.order_id === one?.order_id], ["two orders", Boolean(two) && two.order_id !== one?.order_id], ["both dishes", /Dosa/.test(both) && /Biryani/.test(both)]];
+    },
+  },
+  {
     id: "S8", about: "no to the preview, then cancel after ordering", profile: nonveg,
     run: async (s) => {
       await s.say("idli sambar please");

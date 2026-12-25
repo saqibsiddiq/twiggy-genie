@@ -2,11 +2,19 @@ import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import type { OrderView } from "../commerce";
 import type { replyLanguage } from "./limits";
 
+/** Asks about the part of the request that comes from another restaurant. */
+function offerNext(next: string, language: ReturnType<typeof replyLanguage>) {
+  if (language === "Hindi") return ` अब अगला ऑर्डर: ${next}। क्या मैं इसे ढूँढूँ?`;
+  if (language === "Hinglish") return ` Ab agla order: ${next}. Dhoondh doon?`;
+  return ` Next up: ${next}. Shall I get that ready?`;
+}
+
 /**
  * The message after an order is placed. Code writes it from the order itself, not the model: if the model stalled at that
  * point, the user would see "please try again" about an order that went through. It also saves one model call per order.
  */
-export function receipt(o: OrderView, language: ReturnType<typeof replyLanguage>) {
+export function receipt(o: OrderView, language: ReturnType<typeof replyLanguage>, next?: string): string {
+  if (next) return receipt(o, language) + offerNext(next, language);
   const items = o.items.map((i) => `${i.quantity} x ${i.name}`).join(", ");
   if (language === "Hindi") return `आपका ऑर्डर हो गया! ${o.restaurant.name} से ${items}, कुल ₹${o.total.toLocaleString("en-IN")}। लगभग ${o.eta_minutes} मिनट में पहुँच जाएगा।`;
   if (language === "Hinglish") return `Aapka order ho gaya! ${o.restaurant.name} se ${items}, total ₹${o.total.toLocaleString("en-IN")}. Lagbhag ${o.eta_minutes} minute mein pahunch jayega.`;

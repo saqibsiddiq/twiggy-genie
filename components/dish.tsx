@@ -91,4 +91,4 @@ export function Dish({ name, plate = false, className = "" }: { name: string; pl
 
 const TABLE: [string, string][] = [["Veg Thali", "left-[-14%] top-[4%] w-[74%]"], ["Biryani", "right-[-16%] top-[-5%] w-[56%]"], ["Masala Dosa", "right-[-12%] top-[31%] w-[60%]"], ["Butter Paneer", "left-[-8%] top-[47%] w-[50%]"], ["Pani Puri", "right-[2%] bottom-[2%] w-[46%]"], ["Gulab Jamun", "left-[8%] bottom-[-7%] w-[42%]"]];
 /** A table laid for friends: the first thing a visitor sees. */
-export const Table = ({ className = "" }: { className?: string }) => <div aria-hidden className={`relative overflow-hidden bg-rani ${className}`}>{TABLE.map(([n, at]) => <Dish key={n} name={n} plate className={`absolute ${at}`} />)}</div>;
+export const Table = ({ className = "" }: { className?: string }) => <div aria-hidden className={`table-top relative overflow-hidden bg-rani ${className}`}>{TABLE.map(([n, at]) => <Dish key={n} name={n} plate className={`absolute ${at}`} />)}</div>;

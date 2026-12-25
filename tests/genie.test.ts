@@ -94,3 +94,28 @@ it("lists a user's own chats by their first message, and nobody else's", async (
   expect((await readChat(user, "chat-one-1"))?.messages).toHaveLength(1);
   expect(await readChat(other, "chat-one-1")).toBeNull();
 });
+
+it("keeps the part from another restaurant for its own order, with its own preview and yes", async () => {
+  const { user } = await makeUser();
+  const d = await dish("d.price < 300");
+  let state: GenieState = freshState();
+  const turn = async (text: string, ...calls: [string, object][]) => {
+    const t = await openTurn({ user, text, history: [], state, saveState: async (s) => { state = s; } });
+    const out: any[] = [];
+    for (const [name, args] of calls) out.push(await t.call(name, args));
+    await t.close();
+    return { out, said: t.scripted(), instructions: t.instructions };
+  };
+  await turn("a thali and momos under 900, no soy", ["add_to_cart", { dish_id: d.id }], ["save_for_next_order", { request: "2 veg momos" }], ["preview_order", {}]);
+  const placed = await turn("yes", ["place_order", {}]);
+  expect(placed.out[0].next_order).toBe("2 veg momos");
+  expect(placed.said).toContain("Next up: 2 veg momos");
+  expect(state.limits).toMatchObject({ max_total: 900, avoid_allergens: ["soy"] }); // still the same request
+  // This yes means "go on", so it cannot order anything by itself.
+  const go = await turn("yes", ["place_order", {}]);
+  expect(go.instructions).toContain("2 veg momos");
+  expect(go.out[0].error.code).toBe("AWAITING_USER_YES");
+  expect((await shop.pastOrders(user)).recent_orders).toHaveLength(1);
+  await turn("actually, a coffee");
+  expect(state.next).toBeUndefined();
+});

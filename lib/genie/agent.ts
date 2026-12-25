@@ -14,6 +14,13 @@ export const modelKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_G
 
 type Args = Record<string, any>;
 
+/** Genie's own memory, not part of the MCP contract: one order comes from one restaurant, so the rest waits its turn. */
+const SAVE_NEXT = {
+  name: "save_for_next_order",
+  description: "Remember what the user also wants from ANOTHER restaurant. The app offers it as soon as the current order is placed. Pass everything still to be ordered; an empty string forgets it.",
+  inputSchema: { type: "object" as const, properties: { request: { type: "string", description: 'In the user\'s words, for example "2 veg momos, not spicy"' } }, required: ["request"] },
+};
+
 /** Adds the limits the user stated to a tool call. Values from the model survive only if they are stricter. */
 export function applyLimits(tool: string, args: Args, { limits }: GenieState): Args {
   const out = { ...args };
@@ -56,6 +63,11 @@ export async function openTurn(opts: TurnOptions) {
   const inOrder = <T,>(fn: () => Promise<T>) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
 
   const call = (name: string, raw: unknown) => inOrder(async () => {
+    if (name === SAVE_NEXT.name) {
+      const request = String((raw as Args)?.request ?? "").trim().slice(0, 200);
+      await save({ next: request ? { request } : undefined });
+      return { saved: request || null };
+    }
     let args = applyLimits(name, (raw ?? {}) as Args, state);
     if (name === "place_order") {
       const reason = placeBlockedBecause(state, text);
@@ -76,14 +88,20 @@ export async function openTurn(opts: TurnOptions) {
         await save({ pending: { id: out.error.confirmation_id, turn: state.turn, total: out.error.total } });
         scripted = askAgain(out.error.total, replyLanguage(text));
       }
-      else if (!res.isError) { scripted = receipt(out, replyLanguage(text)); await save({ ...freshState(), turn: state.turn }); } // limits belonged to that order
+      else if (!res.isError) {
+        const next = state.next && { request: state.next.request, due: state.turn + 1 };
+        scripted = receipt(out, replyLanguage(text), next?.request);
+        // Limits belonged to that order, unless the rest of the same request is still to come.
+        await save({ ...freshState(), turn: state.turn, pending: undefined, next, ...(next && { limits: state.limits }) });
+        if (next) out.next_order = next.request;
+      }
       else await save({ pending: undefined });
     }
     if (name === "add_to_cart" || name === "update_cart") await save({ pending: undefined });
     return out;
   });
   return {
-    call, tools: (await client.listTools()).tools, scripted: () => scripted, close: () => client.close(),
+    call, tools: [...(await client.listTools()).tools, SAVE_NEXT], scripted: () => scripted, close: () => client.close(),
     instructions: systemPrompt(user, await viewCart(user), state, text, (await cartContributors(user)).length > 0),
   };
 }

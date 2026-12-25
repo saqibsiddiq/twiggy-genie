@@ -126,19 +126,38 @@ function Invite() {
   );
 }
 
+/** Where each app keeps its MCP settings, and the shape it expects. */
+const APPS: { name: string; where: string; then: string; config: (url: string, auth: string) => unknown }[] = [
+  { name: "Claude Desktop", where: "claude_desktop_config.json", then: "restart Claude", config: (url, auth) => ({ mcpServers: { twiggy: { command: "npx", args: ["-y", "mcp-remote", url, "--header", "Authorization:${TWIGGY_AUTH}"], env: { TWIGGY_AUTH: auth } } } }) },
+  { name: "Cursor", where: "~/.cursor/mcp.json", then: "restart Cursor", config: (url, auth) => ({ mcpServers: { twiggy: { url, headers: { Authorization: auth } } } }) },
+  { name: "VS Code", where: ".vscode/mcp.json", then: "press Start above the server’s name", config: (url, auth) => ({ servers: { twiggy: { type: "http", url, headers: { Authorization: auth } } } }) },
+  { name: "Gemini CLI", where: "~/.gemini/settings.json", then: "restart Gemini CLI", config: (url, auth) => ({ mcpServers: { twiggy: { httpUrl: url, headers: { Authorization: auth } } } }) },
+  { name: "Codex", where: "~/.codex/config.toml", then: "restart Codex", config: (url, auth) => `[mcp_servers.twiggy]\nurl = "${url}"\nhttp_headers = { Authorization = "${auth}" }` },
+];
+const OTHER = "Another app";
+const asText = (config: unknown) => typeof config === "string" ? config : JSON.stringify(config, null, 2);
+
 function Connect() {
-  const [token, setToken] = useState(""), [error, setError] = useState("");
-  const config = token && JSON.stringify({ mcpServers: { twiggy: { command: "npx", args: ["-y", "mcp-remote", `${location.origin}/mcp`, "--header", "Authorization:${TWIGGY_AUTH}"], env: { TWIGGY_AUTH: `Bearer ${token}` } } } }, null, 2);
+  const [token, setToken] = useState(""), [error, setError] = useState(""), [pick, setPick] = useState(APPS[0]!.name), [copied, setCopied] = useState(false);
+  const app = APPS.find((a) => a.name === pick), url = token && `${location.origin}/mcp`, auth = `Bearer ${token}`;
+  const text = !token ? "" : app ? asText(app.config(url, auth)) : `Address: ${url}\nHeader: Authorization: ${auth}`;
   return (
-    <section aria-label="Order from Claude" className={`${box} p-4`}>
-      <p>Claude Desktop and other MCP apps can order for you with the same rules. This creates a token that lasts 90 days. Treat it like a password.</p>
-      {!token ? <button className="btn mt-3" onClick={() => api<{ token: string }>("/api/mcp-token", "POST").then((r) => setToken(r.token), (e) => setError(e.message))}>Create token</button> : (
+    <section aria-label="Order from other AI apps" className={`${box} p-4`}>
+      <p>Order from the AI app you already use. The same rules protect you there: your diet, your allergies, and a yes before every order.</p>
+      <div role="group" aria-label="Your app" className="mt-3 flex flex-wrap gap-2">
+        {[...APPS.map((a) => a.name), OTHER].map((n) => <button key={n} aria-pressed={n === pick} className={`btn-quiet ${n === pick ? "bg-ink! text-white" : ""}`} onClick={() => { setPick(n); setCopied(false); }}>{n}</button>)}
+      </div>
+      {!token ? (
+        <><p className="mt-3 text-sm text-muted">This makes a private token that lasts 90 days. Treat it like a password.</p>
+          <button className="btn mt-3" onClick={() => api<{ token: string }>("/api/mcp-token", "POST").then((r) => setToken(r.token), (e) => setError(e.message))}>Create token</button></>
+      ) : (
         <>
-          <p className="mt-3 text-sm">Paste this into <code>claude_desktop_config.json</code>, then restart Claude. It is shown only once.</p>
-          <pre className="my-2 max-h-64 overflow-auto rounded-lg bg-ink p-3 text-xs text-white">{config}</pre>
-          <button className="btn-quiet" onClick={() => navigator.clipboard.writeText(config)}>Copy</button>
+          <p className="mt-3 text-sm">{app ? <>Add this to <code>{app.where}</code>, then {app.then}. The token is shown only once.</> : "Any app that supports MCP over HTTP with a header can use these. The token is shown only once."}</p>
+          <pre className="my-2 max-h-64 overflow-auto rounded-lg bg-ink p-3 text-xs text-white">{text}</pre>
+          <button className="btn-quiet" onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true), () => setError("Copy the text above by hand."))}>{copied ? "Copied" : "Copy"}</button>
         </>
       )}
+      {pick === OTHER && <p className="mt-3 text-sm text-muted">ChatGPT’s website can’t connect yet. It needs a sign-in method called OAuth, and Twiggy uses tokens.</p>}
       {error && <p role="alert" className="mt-2 text-sm text-chilli">{error}</p>}
     </section>
   );

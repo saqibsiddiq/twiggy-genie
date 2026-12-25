@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { UIMessage } from "ai";
 import type { OrderView } from "@/lib/commerce";
 import { api, rupees } from "./api";
@@ -40,6 +40,7 @@ function describe(p: ToolPart): string {
     case "place_order": return done ? `Placed order ${o.order_id}` : "Placing the order";
     case "track_order": return done ? `Order is ${label(o.status)}` : "Checking the order";
     case "cancel_order": return done ? "Cancelled the order" : "Cancelling";
+    case "save_for_next_order": return i.request ? `Saved for the next order: ${i.request}` : "Nothing left for later";
     case "get_past_orders": return "Looked at your past orders";
     default: return p.toolName;
   }
@@ -162,7 +163,9 @@ export function Tracker({ initial, fresh }: { initial: OrderView; fresh: boolean
   );
 }
 
-const bold = (t: string) => t.split(/\*\*(.+?)\*\*/g).map((x, i) => (i % 2 ? <strong key={i}>{x}</strong> : x));
+/** Each word fades in as it arrives. A word that is already on screen keeps its place, so it never plays twice. */
+const words = (t: string) => t.split(/(\s+)/).map((w, i) => (w.trim() ? <span key={i} className="word">{w}</span> : w));
+const bold = (t: string, fresh: boolean) => t.split(/\*\*(.+?)\*\*/g).map((x, i) => { const inner = fresh ? words(x) : x; return i % 2 ? <strong key={i}>{inner}</strong> : <Fragment key={i}>{inner}</Fragment>; });
 
 type InCart = { dish_id: string; quantity: number };
 const same = (a: InCart[], b: InCart[]) => a.length === b.length && a.every((x) => b.some((y) => y.dish_id === x.dish_id && y.quantity === x.quantity));
@@ -176,15 +179,16 @@ export function Message({ m, last, busy, fresh, cart, onSay }: { m: UIMessage; l
   const preview = good("preview_order"), order = good("place_order") ?? good("track_order");
   const live = last && !busy;
   const chosen = new Set<string>((preview?.output.items ?? []).map((i: any) => i.dish_id));
-  const picks = live && !order && chosen.size < 2 ? variety(good("search_restaurants")?.output.restaurants ?? [], preview?.output.items ?? []) : [];
+  const picks = live && !order && !good("save_for_next_order")?.input?.request && chosen.size < 2 ? variety(good("search_restaurants")?.output.restaurants ?? [], preview?.output.items ?? []) : [];
   const again = tools.find((t) => t.toolName === "place_order" && t.output?.error?.code === "SECOND_CONFIRMATION_REQUIRED");
   return (
     <div className="max-w-[95%]">
       {tools.length > 0 && <Steps tools={tools} running={last && busy} />}
       {preview && <Preview o={preview.output} live={live} changed={Boolean(cart && !same(cart, preview.output.items))} onYes={() => onSay("Yes, place the order")} onNo={() => onSay("No, don't order that")} onAgain={() => onSay("Show me the preview for my cart")} />}
       {order && <Tracker initial={order.output} fresh={fresh && Boolean(good("place_order"))} />}
-      {m.parts.map((p, i) => p.type === "text" && p.text.trim() ? <p key={i} className="my-1 whitespace-pre-wrap">{bold(p.text)}</p> : null)}
+      {m.parts.map((p, i) => p.type === "text" && p.text.trim() ? <p key={i} className="my-1 whitespace-pre-wrap">{bold(p.text, fresh)}</p> : null)}
       {picks.length > 0 && <Picks picks={picks} instead={Boolean(preview)} onSay={onSay} />}
+      {order?.output.next_order && live && <button className="btn mt-2" onClick={() => onSay("Yes, do the next order")}>Yes, do the next order</button>}
       {again && last && !busy && (
         <div className="mt-2 flex gap-2">
           <button className="btn" onClick={() => onSay("Yes, place the order")}>Yes, order for {rupees(again.output.error.total)}</button>
