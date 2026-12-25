@@ -30,6 +30,10 @@ CREATE INDEX IF NOT EXISTS tokens_user ON tokens(user_id);
 CREATE TABLE IF NOT EXISTS login_failures (key text NOT NULL, at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS login_failures_key ON login_failures(key, at);
 
+-- Recent calls per person or address, for rate limits. Rows are removed once they are out of the window.
+CREATE TABLE IF NOT EXISTS rate_hits (key text NOT NULL, at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS rate_hits_key ON rate_hits(key, at);
+
 -- One cart per user, one restaurant per cart. diet / avoid_allergens hold limits stated for this
 -- cart only ("no peanuts today"); they can tighten the profile, never loosen it.
 CREATE TABLE IF NOT EXISTS carts (

@@ -2,7 +2,7 @@ import { createGoogle } from "@ai-sdk/google";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { convertToModelMessages, dynamicTool, isStepCount, jsonSchema, streamText, wrapLanguageModel, type ToolSet, type UIMessage } from "ai";
-import { viewCart, type OrderView, type User } from "../commerce";
+import { cartContributors, viewCart, type OrderView, type User } from "../commerce";
 import { buildMcpServer } from "../mcp";
 import { tighten } from "../rules";
 import { freshState, placeBlockedBecause, replyLanguage, startTurn, type GenieState } from "./limits";
@@ -61,15 +61,17 @@ export async function openTurn(opts: TurnOptions) {
       if (reason) return { error: { code: "AWAITING_USER_YES", message: reason } };
       args = { confirmation_id: state.pending!.id };
     }
+    // The talk has moved to other dishes, so a later "yes" is not about the old preview.
+    if ((name === "search_restaurants" || name === "get_menu") && state.pending && state.pending.turn < state.turn) await save({ pending: undefined });
     const res = await client.callTool({ name: name, arguments: args });
     const out = JSON.parse((res.content as { text: string }[])[0]!.text);
 
     if (name === "preview_order") {
-      if (!res.isError) await save({ pending: { id: out.confirmation_id, turn: state.turn } });
+      if (!res.isError) await save({ pending: { id: out.confirmation_id, turn: state.turn, total: out.total } });
       else await save({ pending: undefined, blockedBy: out.error?.code === "OVER_STATED_BUDGET" ? "max_total" : out.error?.code === "TOO_SLOW" ? "max_eta_minutes" : undefined });
     }
     if (name === "place_order") {
-      if (out.error?.code === "SECOND_CONFIRMATION_REQUIRED") await save({ pending: { id: out.error.confirmation_id, turn: state.turn } });
+      if (out.error?.code === "SECOND_CONFIRMATION_REQUIRED") await save({ pending: { id: out.error.confirmation_id, turn: state.turn, total: out.error.total } });
       else if (!res.isError) { placed = out; await save({ ...freshState(), turn: state.turn }); } // limits belonged to that order
       else await save({ pending: undefined });
     }
@@ -78,7 +80,7 @@ export async function openTurn(opts: TurnOptions) {
   });
   return {
     call, tools: (await client.listTools()).tools, placed: () => placed, close: () => client.close(),
-    instructions: systemPrompt(user, await viewCart(user), state, text),
+    instructions: systemPrompt(user, await viewCart(user), state, text, (await cartContributors(user)).length > 0),
   };
 }
 

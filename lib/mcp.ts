@@ -67,7 +67,7 @@ export function buildMcpServer(user: User) {
     description: "Find restaurants in the user's city, each with matching dishes that are safe for this user. Searches dish, restaurant and cuisine names. Use exact_match and removed_by_rule to explain when nothing fits.",
     inputSchema: {
       query: z.string().max(200).optional().describe("Dish, restaurant or cuisine words, such as 'paneer biryani'. Leave out moods and prices; use the filters for those."),
-      cuisine: z.enum(["South Indian", "North Indian", "Chinese", "Street Food", "Healthy", "Seafood", "Biryani", "Desserts"]).optional(),
+      cuisine: z.string().max(40).optional().describe("One of: South Indian, North Indian, Chinese, Street Food, Healthy, Seafood, Biryani, Desserts"),
       veg_only: z.boolean().optional(), diet, avoid_allergens: avoid,
       max_price: z.number().positive().optional().describe("Highest price of one dish in rupees"),
       min_rating: z.number().min(0).max(5).optional().describe("Lowest restaurant rating"),

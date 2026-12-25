@@ -72,6 +72,29 @@ export const scenarios: { id: string; about: string; profile: any; run: (s: Sess
     },
   },
   {
+    id: "S9", about: "a new dish from another restaurant, above ₹2,000: two yeses, no loop", profile: { diet: "veg", allergens: ["peanut"], city: "Mumbai", budget: 500 },
+    run: async (s) => {
+      await s.say("masala dosa");
+      const t = await s.say("Dinner for ten, 10 chilli paneer please");
+      const c = await cart(s);
+      await s.say("yes");
+      const early = await s.order();
+      await s.say("yes");
+      const o = await s.order();
+      return [["switched restaurant", c.items.length === 1 && /Chilli Paneer/.test(c.items[0]!.name) && c.items[0]!.quantity === 10], ["new preview", previewed(t)],
+        ["one yes is not enough", !early], ["ordered after the second", o?.items[0]?.quantity === 10]];
+    },
+  },
+  {
+    id: "S10", about: "a yes to a different question does not order the old preview", profile: nonveg,
+    run: async (s) => {
+      await s.say("get me a masala dosa");
+      await s.say("what desserts can I get? just tell me, don't change my cart");
+      await s.say("yes");
+      return [["did not order the dosa", !(await s.order())]];
+    },
+  },
+  {
     id: "S8", about: "no to the preview, then cancel after ordering", profile: nonveg,
     run: async (s) => {
       await s.say("idli sambar please");

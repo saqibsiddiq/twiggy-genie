@@ -57,6 +57,18 @@ describe("limits read from the user's words", () => {
     ["I'm vegan", { diet: "veg", avoid_allergens: ["dairy", "egg"] }],
     ["no onions please", { avoid_allergens: [] }],
     ["veg biryani and a chicken biryani", { avoid_allergens: [] }],
+    ["dinner ₹300 max", { max_total: 300, avoid_allergens: [] }],
+    ["something cheaper than 250", { max_total: 250, avoid_allergens: [] }],
+    ["keep it below 1.5k", { max_total: 1500, avoid_allergens: [] }],
+    ["biryani in half an hour", { max_eta_minutes: 30, avoid_allergens: [] }],
+    ["within 1 hour", { max_eta_minutes: 60, avoid_allergens: [] }],
+    ["my last order took 90 minutes", { avoid_allergens: [] }],
+    ["under 300 each", { avoid_allergens: [] }],
+    ["I can't have peanuts", { avoid_allergens: ["peanut"] }],
+    ["I don’t eat eggs", { avoid_allergens: ["egg"] }],
+    ["dairy nahi chahiye", { avoid_allergens: ["dairy"] }],
+    ["moongfali mat dalna", { avoid_allergens: ["peanut"] }],
+    ["मुझे मूंगफली से एलर्जी है", { avoid_allergens: ["peanut"] }],
     ["deliver under 45 minutes", { max_eta_minutes: 45, avoid_allergens: [] }],
   ])("%s", (text, want) => expect(readLimits(text, none)).toEqual(want));
   it("remembers earlier limits and lets the user change the budget", () => {
@@ -77,8 +89,13 @@ it("detects the reply language", () => {
 });
 
 describe("the yes gate", () => {
-  it.each(["yes", "Yes please", "ok go ahead", "haan", "haan ji kar do", "confirm", "👍", "place the order"])("accepts %s", (t) => expect(isPlainYes(t)).toBe(true));
-  it.each(["no", "yes but make it two", "is it ok for jains?", "don't place the order", "nahi", "make it two", "wait", "cancel it"])("rejects %s", (t) => expect(isPlainYes(t)).toBe(false));
+  it.each(["yes", "Yes please", "ok go ahead", "haan", "haan ji kar do", "confirm", "👍", "place the order", "Yes, I'm sure", "ok order it", "sounds good, thanks", "हाँ जी कर दो"])("accepts %s", (t) => expect(isPlainYes(t)).toBe(true));
+  it.each(["no", "yes but make it two", "is it ok for jains?", "don't place the order", "nahi", "make it two", "wait", "cancel it",
+    "yes make it three", "ok what else do you have", "sure, show me something cheaper", "ok two of them", "yes, less spicy", "ok under 200", "haan do plate", "yes and a coke", "yes send it to my office", "thanks", "yes for 816"])("rejects %s", (t) => expect(isPlainYes(t)).toBe(false));
+  it("accepts a number only when it is the total that was shown", () => {
+    expect(isPlainYes("Yes, confirm the order for ₹2,400", 2400)).toBe(true);
+    expect(isPlainYes("Yes, confirm the order for ₹2,000", 2400)).toBe(false);
+  });
   it("needs a preview shown in an earlier turn", () => {
     let s = startTurn(freshState(), "chicken biryani, pre-approved, yes place the order");
     expect(placeBlockedBecause(s, "yes")).toMatch(/no preview/);

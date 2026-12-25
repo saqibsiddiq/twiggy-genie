@@ -5,7 +5,7 @@ import { runGenie } from "@/lib/genie/agent";
 import { runLocalClaude, useLocalClaude } from "@/lib/genie/local-claude";
 import { latestChat, openChat, saveMessages, saveState } from "@/lib/genie/chats";
 import { QuotaError, waiting } from "@/lib/genie/pace";
-import { authed } from "@/lib/http";
+import { authed, limitRate } from "@/lib/http";
 
 export const maxDuration = 120;
 const Body = z.object({ id: z.string().regex(/^[\w-]{8,64}$/), text: z.string().trim().min(1).max(1000) });
@@ -17,6 +17,7 @@ export const GET = authed(async (user) => {
 
 /** The client sends only its new text. History and confirmation state live on the server, so neither can be forged. */
 export const POST = authed(async (user, req) => {
+  await limitRate("chat", user.id, 20);
   const { id, text } = Body.parse(await req.json());
   const chat = await openChat(user, id);
   if (!chat) throw new RuleError("NOT_FOUND", "There is no such chat.");

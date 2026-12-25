@@ -8,9 +8,9 @@ import type { replyLanguage } from "./limits";
  */
 export function receipt(o: OrderView, language: ReturnType<typeof replyLanguage>) {
   const items = o.items.map((i) => `${i.quantity} x ${i.name}`).join(", ");
-  if (language === "Hindi") return `आपका ऑर्डर हो गया! ${o.restaurant.name} से ${items}, कुल ₹${o.total}। लगभग ${o.eta_minutes} मिनट में पहुँच जाएगा।`;
-  if (language === "Hinglish") return `Aapka order ho gaya! ${o.restaurant.name} se ${items}, total ₹${o.total}. Lagbhag ${o.eta_minutes} minute mein pahunch jayega.`;
-  return `Your order is placed! ${items} from ${o.restaurant.name}, ₹${o.total} in total. It should arrive in about ${o.eta_minutes} minutes.`;
+  if (language === "Hindi") return `आपका ऑर्डर हो गया! ${o.restaurant.name} से ${items}, कुल ₹${o.total.toLocaleString("en-IN")}। लगभग ${o.eta_minutes} मिनट में पहुँच जाएगा।`;
+  if (language === "Hinglish") return `Aapka order ho gaya! ${o.restaurant.name} se ${items}, total ₹${o.total.toLocaleString("en-IN")}. Lagbhag ${o.eta_minutes} minute mein pahunch jayega.`;
+  return `Your order is placed! ${items} from ${o.restaurant.name}, ₹${o.total.toLocaleString("en-IN")} in total. It should arrive in about ${o.eta_minutes} minutes.`;
 }
 
 /** The same shape a model streams, so chat history and the UI treat it like any other reply. */

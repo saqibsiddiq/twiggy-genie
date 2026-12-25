@@ -109,9 +109,14 @@ async function pool<T>(jobs: (() => Promise<T>)[], size: number) {
   return out;
 }
 
-// USD per 1M tokens, paid tier: https://ai.google.dev/gemini-api/docs/pricing (read 2026-12-24). Override for other models.
-const PRICE = { in: Number(process.env.PRICE_IN ?? 0.3), cached: Number(process.env.PRICE_CACHED ?? 0.03), out: Number(process.env.PRICE_OUT ?? 2.5) };
-const cost = (t: Turn) => ((t.usage.in - t.usage.cached) * PRICE.in + t.usage.cached * PRICE.cached + t.usage.out * PRICE.out) / 1e6;
+// USD per 1M tokens (in, cached, out) at list price, read 2026-12-24: ai.google.dev/gemini-api/docs/pricing and claude.com/pricing.
+// PRICE_IN, PRICE_CACHED and PRICE_OUT override them for other models.
+const env = (k: string, d: number) => Number(process.env[k] ?? d);
+const priceOf = (model = "") => model.includes("haiku") ? [0.1, 0.01, 0.5] : [0.3, 0.03, 2.5];
+const cost = (t: Turn) => {
+  const [i, c, o] = priceOf(t.model);
+  return ((t.usage.in - t.usage.cached) * env("PRICE_IN", i!) + t.usage.cached * env("PRICE_CACHED", c!) + t.usage.out * env("PRICE_OUT", o!)) / 1e6;
+};
 const pct = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * p))] ?? 0;
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
 

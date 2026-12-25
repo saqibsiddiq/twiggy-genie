@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { CONFIRMATION_TTL_MS, HIGH_VALUE_LIMIT, LIFECYCLE, MAX_QTY_PER_DISH, enforceOpenHours } from "./config";
 import { getDb, type Row, type Sql } from "./db";
 import { distanceKm, travelMinutes } from "./geo";
+import { correct } from "./spelling";
 import { blockersFor, normalizeAllergens, tighten, untrackedAllergens, type Diet, type DishFacts, type FoodRules } from "./rules";
 
 /** A business rule said no. `code` is stable for programs, `message` is written for the person or model. */
@@ -68,19 +69,28 @@ export interface SearchInput {
 }
 
 const FILLER = new Set("a an the some something any for from of in on with and or to me my i want get order please food dish dishes meal restaurant restaurants near best good nice".split(" "));
+// Moods are filters, not names: no dish is called "spicy".
+const MOODS: Record<string, Pick<SearchInput, "min_spice" | "max_spice" | "veg_only">> = {
+  spicy: { min_spice: 3 }, teekha: { min_spice: 3 }, hot: { min_spice: 3 }, mild: { max_spice: 2 }, vegetarian: { veg_only: true },
+};
 const stem = (w: string) => w.toLowerCase().replace(/ies$/, "y").replace(/(?<=[a-z]{3})(?<!s)s$/, "");
 const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(stem);
 
-export async function searchRestaurants(user: User, input: SearchInput) {
+export async function searchRestaurants(user: User, asked: SearchInput) {
+  const typed = words(asked.query ?? "").filter((w) => !FILLER.has(w));
+  const input: SearchInput = { ...Object.assign({}, ...typed.map((w) => MOODS[w])), ...Object.fromEntries(Object.entries(asked).filter(([, v]) => v != null)) };
   const db = await getDb();
   const rules = tighten(user, { diet: input.diet ?? (input.veg_only ? "veg" : null), allergens: normalizeAllergens(input.avoid_allergens ?? []) });
   const rows = await db.query<CatalogRow>(`${CATALOG} WHERE r.city = $1`, [user.city]);
-  const terms = words(input.query ?? "").filter((w) => !FILLER.has(w));
+  const menuWords = new Set(rows.flatMap((d) => words(`${d.name} ${d.r_name} ${d.r_cuisine}`)));
+  const named = typed.filter((w) => !MOODS[w]);
+  const terms = [...new Set(named.flatMap((w) => correct(w, menuWords)))];
+  const respelled = terms.join(" ") !== [...new Set(named)].join(" ");
   const cuisine = input.cuisine ? words(input.cuisine) : [];
 
   const scored = rows.map((d) => {
     const hay = new Set(words(`${d.name} ${d.r_name} ${d.r_cuisine}`));
-    return { d, hits: terms.filter((t) => hay.has(t)).length, ...delivery(user, d) };
+    return { d, hits: terms.filter((t) => hay.has(t)).length, inName: words(d.name).some((w) => terms.includes(w)), ...delivery(user, d) };
   });
   const fits = (s: (typeof scored)[number]) => s.hits === terms.length;
   const asAsked = scored.filter((s) => cuisine.every((c) => words(s.d.r_cuisine).includes(c)));
@@ -112,7 +122,10 @@ export async function searchRestaurants(user: User, input: SearchInput) {
     rating: (a: any, b: any) => b.d.r_rating - a.d.r_rating || b.d.rating - a.d.rating,
     relevance: (a: any, b: any) => b.d.r_rating + b.d.rating - (a.d.r_rating + a.d.rating),
   }[input.sort_by ?? "relevance"];
-  kept.sort(by);
+  // A dish that is called biryani comes before a dessert that happens to be sold by a biryani restaurant.
+  const relevant = !input.sort_by || input.sort_by === "relevance";
+  kept.sort((a, b) => (relevant ? Number(b.inName) - Number(a.inName) : 0) || by(a, b));
+  const onlyThePlace = terms.length > 0 && exact.length > 0 && kept.length > 0 && !kept.some((s) => s.inName);
 
   const groups = new Map<string, ReturnType<typeof restaurantView> & { matching_dishes: ReturnType<typeof dishView>[] }>();
   for (const { d, km, travel } of kept) {
@@ -130,10 +143,11 @@ export async function searchRestaurants(user: User, input: SearchInput) {
     removed_by_rule: removed,
     // Tells the agent what this city does have, so it stops guessing after one empty search.
     cuisines_here: missing || !kept.length ? [...new Set(rows.filter(open).map((d) => d.r_cuisine))].sort() : [],
-    note: missing
+    note: (respelled && matched.length ? `Searched for "${terms.join(" ")}". ` : "") + (missing
       ? `Nothing in ${user.city} matches every word of "${terms.join(" ")}". ${matched.length ? "These are only the closest matches: tell the user." : ""}`.trim()
       : !kept.length ? "No dish passes every filter. removed_by_rule says why. Tell the user and offer an alternative; allergens and diet cannot be relaxed."
-      : wrongCuisine ? `No ${input.cuisine} restaurant has this, so these are from other cuisines.` : "",
+      : wrongCuisine ? `No ${input.cuisine} restaurant has this, so these are from other cuisines.`
+      : onlyThePlace ? `Only the restaurant or cuisine matches "${terms.join(" ")}", not these dishes. If the user asked for a dish by that name, say it is not available.` : ""),
   };
 }
 
@@ -299,10 +313,11 @@ async function checkedCart(sql: Sql, user: User) {
   return { cart: cartView(user, state), rules: state.rules };
 }
 
+const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 function secondConfirmationReasons(user: User, total: number) {
   const why: string[] = [];
-  if (total > HIGH_VALUE_LIMIT) why.push(`the total of ₹${total} is above ₹${HIGH_VALUE_LIMIT}`);
-  if (user.budget && total > user.budget) why.push(`the total of ₹${total} is above the user's usual budget of ₹${user.budget}`);
+  if (total > HIGH_VALUE_LIMIT) why.push(`above ${inr(HIGH_VALUE_LIMIT)}`);
+  if (user.budget && total > user.budget) why.push(`above the user's usual budget of ${inr(user.budget)}`);
   return why;
 }
 
@@ -324,7 +339,7 @@ export async function previewOrder(user: User, limits: { max_total?: number; max
       delivery_address: `${user.address}, ${user.city}`,
       needs_second_confirmation: reasons.length > 0,
       warnings: [
-        ...reasons.map((r) => `Will ask twice: ${r}.`),
+        ...(reasons.length ? [`Will ask twice: the total of ${inr(cart.total)} is ${reasons.join(" and ")}.`] : []),
         ...unknown.map((a) => `Twiggy has no allergen data for "${a}". Only dish names were checked, so the user should confirm with the restaurant.`),
       ],
       next_step: "Show this preview to the user and wait for an explicit yes. Only then call place_order.",
@@ -368,7 +383,7 @@ export async function placeOrder(user: User, confirmationId: string) {
   });
   if ("again" in outcome) {
     throw new RuleError("SECOND_CONFIRMATION_REQUIRED",
-      `NOT ordered yet: ${outcome.reasons!.join(" and ")}. Ask the user once more, stating the total. If they say yes again, call place_order with the new confirmation_id.`,
+      `NOT ordered yet: the total of ${inr(outcome.total!)} is ${outcome.reasons!.join(" and ")}. Ask the user once more, stating the total. If they say yes again, call place_order with the new confirmation_id.`,
       { ...outcome.again, total: outcome.total });
   }
   return trackOrder(user, outcome.id!);

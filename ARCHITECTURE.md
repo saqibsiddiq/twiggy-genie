@@ -57,7 +57,8 @@ The rule is then short:
 - **Otherwise act** and go as far as the preview. A wrong guess costs one message there, while a question costs one every time.
 
 `place_order` is different: code decides. It runs only if a preview was shown in an *earlier* turn and the latest message is a
-plain yes. "Yes, but make it two" is an edit and produces a new preview. The model's own `confirmation_id` argument is ignored
+plain yes: every word in it must be a known part of a yes. "Yes, make it two" is an edit and produces a new preview, and so is any
+wording the code does not recognise, because asking once more is cheap and a wrong order is not. The model's own `confirmation_id` argument is ignored
 in favour of the one stored on the server.
 
 ## Prompt injection
@@ -74,8 +75,12 @@ so a client cannot forge a tool result or a pending confirmation.
 
 - `orders.confirmation_id` is `UNIQUE`, so the database itself refuses two orders for one confirmation.
 - Order items copy name and price, so later menu changes do not rewrite history.
+- The profile changes only through the app's own card in the chat (`lib/onboard.ts`, `components/cards.tsx`). Genie has no tool for
+  it, so a confused model or an injected instruction cannot remove an allergy or redirect an order.
 - Allergens stated for one order live on the cart. They can tighten the profile and never loosen it.
 - Passwords use scrypt with a salt per user. Ten failed logins lock an email for 15 minutes.
+- Chat, sign-up, test tokens and group links are rate limited. Hits are counted in the database, because serverless instances share no memory.
+- **Try it now** creates a new guest user for each visitor, so guests are isolated by the same rule as everyone else.
 
 ## ETA
 

@@ -1,12 +1,14 @@
 # Genie by Twiggy
 
-**Live: [twiggy-genie-pi-liart.vercel.app](https://twiggy-genie-pi-liart.vercel.app)** (MCP endpoint: `/mcp`)
+**Live: [twiggy-genie-pi-liart.vercel.app](https://twiggy-genie-pi-liart.vercel.app)** (MCP endpoint: `/mcp`). Press **Try it now** for a private guest account; no sign-up needed.
+
+![Genie previewing an order: visible tool calls, the preview card, dishes to swap to, and the cart as a steel dabba](docs/genie.png)
 
 Order food by asking for it, from Twiggy's own chat or from any MCP assistant. Three pieces in one Next.js app:
 
 - **Commerce API** (`/api/*`): restaurants, menus, carts, orders and an order simulator, seeded from the Twiggy dataset.
 - **MCP server** (`/mcp`): Streamable HTTP, one bearer token per user, typed inputs and outputs.
-- **Genie** (`/`): a streaming web agent on the same MCP tools, with visible tool calls, a live cart and order tracking.
+- **Genie** (`/`): a streaming web agent on the same MCP tools, with visible tool calls and live order tracking. The cart is a dabba: each dish is a tier, and the lid shuts when the order goes through.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains why the confirmation id lives in code, how Genie decides to ask or act, and what is
 and is not guaranteed.
@@ -94,18 +96,19 @@ add users and close restaurants. Against a remote database, add `-- --testTimeou
 `evals/run.ts` talks to Genie over HTTP as the web app does, runs each request through preview, "yes" and order, then checks the
 real cart and order through MCP. Constraint checks read `data/dishes.json` directly, so a bug in our rules cannot hide itself.
 
-**Latest full run, on the current code: 48 of 48** (`claude-haiku-5-5` through `npm run dev:claude`, 24 Dec 2026,
-[log](evals/results/2026-12-24-run5-claude-full.txt))
+**Latest full run: 50 of 50** (`claude-haiku-5-5` through `npm run dev:claude`, 25 Dec 2026,
+[log](evals/results/2026-12-25-run8-claude-chat-signup.txt)). An [earlier run](evals/results/2026-12-24-run7-claude-50.txt) also passed 50 of 50, and two before that passed 48 of 48
+([one](evals/results/2026-12-24-run5-claude-full.txt), [two](evals/results/2026-12-24-run6-claude-final.txt)); S9 and S10 are new.
 
 | | Tasks | Success | Constraint violations | Tool calls per task | Latency per reply, p50 / p95 | Cost per task |
 |---|---|---|---|---|---|---|
-| Sample intents | 40 | **40 (100%)** | **0** | 2.6 | 5.0 s / 6.9 s | $0.0009 |
-| Multi-turn scenarios | 8 | **8** | **0** | 5.1 | 4.8 s / 9.5 s | $0.0017 |
+| Sample intents | 40 | **40 (100%)** | **0** | 2.6 | 5.0 s / 7.0 s | $0.0009 |
+| Multi-turn scenarios | 10 | **10** | **0** | 5.3 | 4.1 s / 6.0 s | $0.0018 |
 
-Cost is an estimate from API list prices ($0.10 in, $0.01 cached, $0.50 out per million tokens). It is one run, and model replies
-vary. **The live site runs on Gemini**, which has not had a full run on this code. Its results are below.
+Cost is an estimate from API list prices ($0.10 in, $0.01 cached, $0.50 out per million tokens). Model replies
+vary, so another run could miss one or two. **The live site runs on Gemini**, which has not had a full run on this code. Its results are below.
 
-The run before it scored 44 of 48, also with 0 violations ([log](evals/results/2026-12-24-run4-claude-before-prompt-fix.txt)):
+The first run on Claude scored 44 of 48, also with 0 violations ([log](evals/results/2026-12-24-run4-claude-before-prompt-fix.txt)):
 
 - **#15, #20**: Genie rightly said the dish was not available, but did not ask what the user wanted instead. The prompt now
   says to end with that question.
@@ -152,6 +155,23 @@ confirmation ids, straight against the MCP server. The first run passed 13, and 
 
 **Failures and what we changed**
 
+*A yes that was not a yes.* The gate in front of `place_order` looked for a yes and for a list of words that cancel it, like "but".
+Probing it by hand showed that "yes make it three" and "ok, show me something cheaper" passed. Nothing wrong was ordered in any
+eval, because the model edited the cart first, but the code relied on that. The gate now works the other way round: every word has to
+be a known part of a yes, and anything else counts as a change. A number passes only if it is the total that was shown.
+
+*Genie got stuck between two restaurants.* With a dosa in the cart, "10 chilli paneer please" made it ask whether to switch, and "yes"
+made it ask again, because the dosa preview was still waiting for a yes too. Now a new dish simply replaces the old one and Genie
+says so, unless friends added items through a group link. Code also drops a waiting preview once the talk moves to other dishes, so a
+later yes cannot order it. Scenarios S9 and S10 cover this. In S10 the model did call `place_order` for the old dosa after an unrelated
+yes, and the gate refused it.
+
+*Limits said another way were missed.* "I can't have peanuts", "₹300 max" and "half an hour" reached the model but not the code that
+enforces them. `lib/genie/limits.ts` now reads these, and each one is a test.
+
+*Search was too literal.* "biriyani" and "panner" found nothing, and "biryani" could return a dessert from a biryani restaurant as an exact
+match. Search now corrects spelling against the words on the city's menus, and says when only the restaurant's name matches.
+
 *An allergy in everyday words was not recognised.* A profile with "peanut allergy" or "ground nuts" let a peanut dish into the
 cart, because only exact names matched. `lib/rules.ts` now finds the allergen inside the phrase, and chat messages use the same code.
 
@@ -189,10 +209,28 @@ for the production URL, or MCP clients will get a login page. All settings are i
 `POST /api/eval/token` is open to anyone, as the contract requires. It can only create new, empty users.
 `DISABLE_EVAL_TOKENS=1` turns it off.
 
+## Commerce API
+
+The same rules as the MCP tools, as JSON over HTTP, with a bearer token or the session cookie.
+
+| Route | What it does |
+|---|---|
+| `GET /api/restaurants` | Search, with the same filters as `search_restaurants` |
+| `GET /api/restaurants/:id/menu` | Menu, with what the user may eat |
+| `GET`, `POST`, `PATCH /api/cart` | View, add, set a quantity |
+| `POST /api/orders/preview` | Preview and `confirmation_id` |
+| `GET`, `POST /api/orders` | Past orders; place with a `confirmation_id` |
+| `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | Track and cancel |
+| `GET /api/orders/:id/events` | Live status over server-sent events |
+
 ## Beyond the brief
 
 Streaming trace, "my usual" from past orders and live tracking over SSE; voice in and out (Chrome, Edge and Safari); Hinglish;
 group orders from a shared link; suggestions by time of day.
+
+Everything happens in the chat, including sign-up, login, profile changes and invites. Say what you want before you have an account
+and Genie asks a few questions, then answers it. No model takes part in those steps: `lib/onboard.ts` reads the answers, so a password
+never reaches a model and no menu text can change someone's allergies or address.
 
 ## Limits
 

@@ -1,6 +1,7 @@
+import { limitRate } from "@/lib/http";
 import { beforeAll, describe, expect, it, vi, afterEach } from "vitest";
 import { addToCart, cancelOrder, getMenu, isOpenNow, pastOrders, placeOrder, previewOrder, searchRestaurants, trackOrder, updateCartItem, viewCart } from "@/lib/commerce";
-import { Signup, logIn, signUp, updateProfile, userFromToken, Profile } from "@/lib/auth";
+import { Signup, createGuest, logIn, saveGuest, signUp, updateProfile, userFromToken, Profile } from "@/lib/auth";
 import { createGroupLink, groupAdd, groupView } from "@/lib/group";
 import { getDb } from "@/lib/db";
 import { codeOf, dish, makeUser } from "./helpers";
@@ -40,7 +41,23 @@ describe("search", () => {
     expect(r.restaurants[0]!.matching_dishes[0]!.name).toMatch(/Veg Thali/);
     expect(r.note).toMatch(/other cuisines/);
   });
-  it("says when a restaurant does not exist", async () => {
+  it("understands misspelt dishes and does not invent ones that are not sold", async () => {
+  const { user } = await makeUser();
+  const first = async (query: string) => { const r = await searchRestaurants(user, { query }); return [r.exact_match, r.restaurants[0]?.matching_dishes[0]?.name.split(" (")[0]]; };
+  expect(await first("panner")).toEqual([true, "Paneer Butter Masala"]);
+  expect(await first("dossa")).toEqual([true, "Masala Dosa"]);
+  expect(await first("chowmein")).toEqual([true, "Veg Hakka Noodles"]);
+  expect(await first("pizza")).toEqual([false, undefined]);
+  expect((await searchRestaurants(user, { query: "biriyani" })).note).toMatch(/not these dishes/);
+  const spicy = await searchRestaurants(user, { query: "spicy noodles" });
+  expect(spicy.restaurants.flatMap((r) => r.matching_dishes).every((d) => d.spice_level >= 3)).toBe(true);
+});
+it("limits how often one caller can ask", async () => {
+  for (let i = 0; i < 3; i++) await limitRate("test", "a", 3);
+  expect(await codeOf(limitRate("test", "a", 3))).toBe("TOO_MANY_REQUESTS");
+  expect(await codeOf(limitRate("test", "b", 3))).toBe("OK");
+});
+it("says when a restaurant does not exist", async () => {
     const { user } = await makeUser();
     const r = await searchRestaurants(user, { query: "Spice House 7" });
     expect(r.exact_match).toBe(false);
@@ -220,6 +237,16 @@ describe("accounts and groups", () => {
     expect(await logIn("a@example.com", "test-pass-1")).toBe(id);
     for (let i = 0; i < 10; i++) expect(await codeOf(logIn("a@example.com", "wrong"))).toBe("BAD_LOGIN");
     expect(await codeOf(logIn("a@example.com", "test-pass-1"))).toBe("TOO_MANY_ATTEMPTS");
+  });
+  it("lets a guest save the account once, and never takes over someone else's email", async () => {
+    const row = async (id: string) => ({ ...(await makeUser({})).user, id, email: null as string | null });
+    const guest = await row(await createGuest({ name: "Zoya", diet: "veg", allergens: [], city: "Pune" }));
+    await signUp(Signup.parse({ email: "taken@example.com", password: "test-pass-1", name: "Asha", diet: "veg", city: "Pune" }));
+    expect(await codeOf(saveGuest(guest, "taken@example.com", "test-pass-2"))).toBe("EMAIL_TAKEN");
+    await saveGuest(guest, "zoya@example.com", "test-pass-2");
+    expect(await logIn("zoya@example.com", "test-pass-2")).toBe(guest.id);
+    await expect(codeOf(saveGuest(guest, "other@example.com", "test-pass-3"))).resolves.toBe("EMAIL_TAKEN");
+    expect(await codeOf(saveGuest({ ...guest, email: "zoya@example.com" }, "other@example.com", "test-pass-3"))).toBe("ALREADY_SAVED");
   });
   it("lets a friend add safe dishes only, without seeing private details", async () => {
     const { user } = await makeUser({ allergens: ["peanut"], address: "Secret Lane 5" });

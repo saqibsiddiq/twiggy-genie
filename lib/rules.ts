@@ -36,7 +36,7 @@ const ALLERGEN_ALIASES: Record<string, string[]> = {
   nut: ["peanut", "tree_nut"],
   tree_nut: ["tree_nut"], treenut: ["tree_nut"], cashew: ["tree_nut"], almond: ["tree_nut"], walnut: ["tree_nut"],
   pistachio: ["tree_nut"], kaju: ["tree_nut"], badam: ["tree_nut"], hazelnut: ["tree_nut"], pecan: ["tree_nut"],
-  dairy: ["dairy"], milk: ["dairy"], lactose: ["dairy"], cheese: ["dairy"], paneer: ["dairy"], butter: ["dairy"],
+  dairy: ["dairy"], milk: ["dairy"], doodh: ["dairy"], lactose: ["dairy"], cheese: ["dairy"], paneer: ["dairy"], butter: ["dairy"],
   ghee: ["dairy"], curd: ["dairy"], cream: ["dairy"], casein: ["dairy"], whey: ["dairy"], yogurt: ["dairy"], yoghurt: ["dairy"], dahi: ["dairy"], "दूध": ["dairy"], "दही": ["dairy"], "पनीर": ["dairy"],
   soy_milk: ["soy"], almond_milk: ["tree_nut"], almond_butter: ["tree_nut"], coconut_milk: ["coconut"],
   gluten: ["gluten"], wheat: ["gluten"], maida: ["gluten"],

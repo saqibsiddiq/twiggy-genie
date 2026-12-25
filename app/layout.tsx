@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Figtree } from "next/font/google";
+import { Anek_Devanagari, Anek_Latin } from "next/font/google";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage" });
-const body = Figtree({ subsets: ["latin"], variable: "--font-figtree" });
+const display = Anek_Latin({ subsets: ["latin"], variable: "--font-anek" });
+const body = Anek_Devanagari({ subsets: ["devanagari"], variable: "--font-anek-hi" });
 
 export const metadata: Metadata = {
   title: "Genie by Twiggy",

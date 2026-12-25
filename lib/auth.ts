@@ -71,6 +71,18 @@ export async function signUp(input: z.infer<typeof Signup>) {
 }
 export const createEvalUser = (p: Profile) => insertUser(p, { name: "Eval user" });
 
+export const Guest = Profile.extend({ name: Signup.shape.name });
+export const createGuest = ({ name, ...p }: z.infer<typeof Guest>) => insertUser(p, { name });
+
+/** Turns a guest into a full account. Orders, cart and chat stay, because the user stays the same. */
+export async function saveGuest(user: User, email: string, password: string) {
+  if (user.email) throw new RuleError("ALREADY_SAVED", "This account already has an email and password.");
+  const rows = await (await getDb()).query(
+    `UPDATE users SET email = $2, password_hash = $3 WHERE id = $1 AND email IS NULL AND password_hash IS NULL
+     AND NOT EXISTS (SELECT 1 FROM users WHERE email = $2) RETURNING id`, [user.id, email, await hashPassword(password)]);
+  if (!rows.length) throw new RuleError("EMAIL_TAKEN", "An account with that email already exists. Log in instead.");
+}
+
 const DUMMY = `${"00".repeat(16)}:${"00".repeat(64)}`;
 export async function logIn(email: string, password: string) {
   const db = await getDb();

@@ -3,7 +3,10 @@ import { useEffect, useState } from "react";
 import type { UIMessage } from "ai";
 import type { OrderView } from "@/lib/commerce";
 import { api, rupees } from "./api";
+import { Petals, Ride } from "./art";
 import { VegMark } from "./bits";
+import { Said } from "./composer";
+import { Dish } from "./dish";
 
 type ToolPart = { type: string; toolName: string; toolCallId: string; state: string; input?: any; output?: any; errorText?: string };
 
@@ -45,12 +48,13 @@ const label = (x: string) => x.toLowerCase().replaceAll("_", " ");
 
 function Trace({ part }: { part: ToolPart }) {
   const running = part.state !== "output-available" && part.state !== "output-error";
+  const kept = part.output?.removed_by_rule?.contains_allergen;
   const refused = Boolean(part.output?.error) || part.state === "output-error";
   return (
     <details className="text-sm text-muted">
       <summary className="flex cursor-pointer list-none items-start gap-2 py-0.5 [&::-webkit-details-marker]:hidden">
         <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${running ? "pulse bg-turmeric" : refused ? "bg-chilli" : "bg-leaf"}`} />
-        <span>{part.state === "output-error" ? "That step failed" : describe(part)}</span>
+        <span>{part.state === "output-error" ? "That step failed" : describe(part)}{kept > 0 && ". "}{kept > 0 && <strong className="font-semibold text-ink">Kept {s(kept, "dish").replace("dishs", "dishes")} with your allergens away</strong>}</span>
       </summary>
       <pre className="my-1 ml-4 max-h-56 overflow-auto rounded-lg bg-ink p-3 text-xs text-white">{part.toolName}({JSON.stringify(part.input, null, 1)})
 {JSON.stringify(part.output, null, 1)}</pre>
@@ -58,27 +62,82 @@ function Trace({ part }: { part: ToolPart }) {
   );
 }
 
-function Preview({ o, live, onSay }: { o: any; live: boolean; onSay: (t: string) => void }) {
+/** Live while Genie works, then one line that opens. Refusals always stay visible. */
+function Steps({ tools, running }: { tools: ToolPart[]; running: boolean }) {
+  const refused = tools.filter((t) => t.output?.error || t.state === "output-error");
+  const all = tools.map((t) => <Trace key={t.toolCallId} part={t} />);
+  if (running || refused.length === tools.length) return <div className="mb-2">{all}</div>;
+  const looked = tools.filter((t) => t.toolName === "search_restaurants" && t.output?.restaurants);
+  const kept = Math.max(0, ...looked.map((t) => t.output.removed_by_rule?.contains_allergen ?? 0));
   return (
-    <section aria-label="Order preview" className="my-2 max-w-md rounded-xl border border-line bg-white">
-      <header className="border-b border-dashed border-line px-4 py-3">
-        <h3 className="font-display font-semibold">{o.restaurant.name}</h3>
+    <div className="mb-2">
+      <details className="group text-sm text-muted">
+        <summary className="flex cursor-pointer list-none items-start gap-2 [&::-webkit-details-marker]:hidden">
+          <svg aria-hidden viewBox="0 0 16 16" className="mt-0.5 size-4 shrink-0 text-leaf"><circle cx="8" cy="8" r="8" fill="currentColor" /><path d="m4.500 8.200 2.300 2.300 4.700-4.800" fill="none" stroke="#fff" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <span>{kept > 0 ? <span>Kept {kept} {kept === 1 ? "dish" : "dishes"} with your allergens away</span> : <span>{describe(tools.at(-1)!)}</span>}{" "}
+          <span className="whitespace-nowrap text-rani underline"><span className="group-open:hidden">See {s(tools.length, "step")}</span><span className="hidden group-open:inline">Hide steps</span></span></span>
+        </summary>
+        <div className="mt-1">{all}</div>
+      </details>
+      {refused.map((t) => <Trace key={`r${t.toolCallId}`} part={t} />)}
+    </div>
+  );
+}
+
+function Preview({ o, live, changed, onSay }: { o: any; live: boolean; changed: boolean; onSay: (t: string) => void }) {
+  return (
+    <section aria-label="Order preview" className="card rise my-3 max-w-md overflow-hidden">
+      <header className="px-4 pt-4">
+        <h3 className="font-display text-xl font-bold">{o.restaurant.name}</h3>
         <p className="text-sm text-muted">To {o.delivery_address}. About {o.eta_minutes} min.</p>
       </header>
       <ul className="space-y-2 px-4 py-3">
         {o.items.map((i: any) => (
-          <li key={i.dish_id} className="flex gap-2"><VegMark type={i.veg_type} /><span className="flex-1">{i.quantity} × {i.name}</span><span className="tabular-nums">{rupees(i.line_total)}</span></li>
+          <li key={i.dish_id} className="flex items-center gap-3"><Dish name={i.name} className="size-16" /><span className="flex-1"><span className="flex gap-2 leading-snug font-medium"><VegMark type={i.veg_type} />{i.name}</span><span className="text-sm text-muted">{i.quantity} × {rupees(i.unit_price)}</span></span><span className="tabular-nums">{rupees(i.line_total)}</span></li>
         ))}
       </ul>
-      <div className="flex justify-between border-t border-dashed border-line px-4 py-3 font-semibold"><span>Total</span><span className="tabular-nums">{rupees(o.total)}</span></div>
-      {o.warnings.map((w: string) => <p key={w} className="mx-4 mb-3 rounded-lg bg-turmeric/25 px-3 py-2 text-sm">{w.replace("the user's", "your").replace("the user should", "you should")}</p>)}
-      {live && <div className="flex gap-2 px-4 pb-4"><button className="btn" onClick={() => onSay("Yes, place the order")}>Yes, order it</button><button className="btn-quiet" onClick={() => onSay("No, don't order that")}>Not this</button></div>}
+      <div className="flex justify-between mx-4 border-t border-line py-3 font-display text-xl font-bold"><span>Total</span><span className="tabular-nums">{rupees(o.total)}</span></div>
+      {o.warnings.map((w: string) => <p key={w} className="mx-4 mb-3 rounded-lg bg-turmeric/15 px-3 py-2 text-sm">{w.replace("the user's", "your").replace("the user should", "you should")}</p>)}
+      {live && changed && <div className="px-4 pb-4"><p className="mb-2 text-sm">You changed the dabba after this, so it needs a fresh check.</p><button className="btn" onClick={() => onSay("Show me the preview for my cart")}>Check again</button></div>}
+      {live && !changed && <div className="flex gap-2 px-4 pb-4"><button className="btn" onClick={() => onSay("Yes, place the order")}>Yes, order it</button><button className="btn-quiet" onClick={() => onSay("No, don't order that")}>Not this</button></div>}
     </section>
   );
 }
 
+type Pick = { dish_id: string; name: string; price: number; veg_type: string; spice_level: number; eta_minutes: number; restaurant: string };
+const base = (name: string) => name.replace(/ \(.*/, "");
+/** Different dishes first, because five sizes of the same one is not a choice. */
+function variety(restaurants: any[], chosen: { dish_id: string; name: string }[]): Pick[] {
+  const all: Pick[] = restaurants.flatMap((r) => r.matching_dishes.map((d: any) => ({ ...d, restaurant: r.name }))).filter((d) => !chosen.some((c) => c.dish_id === d.dish_id));
+  const seen = new Set(chosen.map((c) => base(c.name)));
+  const first = all.filter((d) => !seen.has(base(d.name)) && seen.add(base(d.name)));
+  return [...first, ...all.filter((d) => !first.includes(d))].slice(0, Math.max(4, Math.min(first.length, 8)));
+}
+/** Other dishes from the same search. They already passed the diet and allergy rules on the server. */
+function Picks({ picks, instead, onSay }: { picks: Pick[]; instead: boolean; onSay: (t: string) => void }) {
+  return (
+    <section aria-label={instead ? "Other dishes that fit" : "Dishes that fit"} className="my-3">
+      <h3 className="mb-2 font-display text-lg font-bold">{instead ? "Or swap it for" : "These fit"}</h3>
+      <div className="rail">
+        {picks.map((p, i) => (
+          <button key={p.dish_id} style={{ animationDelay: `${i * 60}ms` }} className="card tap rise flex flex-col p-3 text-left transition hover:border-rani!" onClick={() => onSay(`Get me ${p.name} from ${p.restaurant}${instead ? " instead" : ""}`)}>
+            <Dish name={p.name} className="mb-2 size-20" />
+            <span className="flex gap-2 leading-snug font-semibold"><VegMark type={p.veg_type} />{p.name}</span>
+            <span className="mt-0.5 mb-2 text-sm text-muted">{p.restaurant}</span>
+            <span className="mt-auto flex items-center justify-between gap-2 text-sm"><strong className="text-base">{rupees(p.price)}</strong><span>{p.eta_minutes} min</span><Heat level={p.spice_level} /></span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+export function Heat({ level }: { level: number }) {
+  return <span role="img" aria-label={`Spice ${level} of 5`} className="flex gap-0.5">{[1, 2, 3, 4, 5].map((n) => <span key={n} className={`h-3 w-1.5 rounded-full ${n <= level ? "bg-chilli" : "bg-line"}`} />)}</span>;
+}
+
 const STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
-function Tracker({ initial }: { initial: OrderView }) {
+const NEWS: Record<string, string> = { PLACED: "Order placed", ACCEPTED: "The kitchen said yes", PREPARING: "Cooking now", OUT_FOR_DELIVERY: "On the road to you", DELIVERED: "Delivered. Enjoy!", CANCELLED: "Cancelled" };
+function Tracker({ initial, fresh }: { initial: OrderView; fresh: boolean }) {
   const [o, setO] = useState(initial);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -88,32 +147,50 @@ function Tracker({ initial }: { initial: OrderView }) {
   }, [initial.order_id]);
   const at = STEPS.indexOf(o.status);
   return (
-    <section aria-label="Order status" className="my-2 max-w-md rounded-xl border border-line bg-white p-4">
-      <div className="flex justify-between gap-2"><h3 className="font-display font-semibold">{o.restaurant.name}</h3><span className="text-sm text-muted">{o.order_id}</span></div>
-      <p aria-live="polite" className="mt-1 text-lg font-semibold first-letter:uppercase">{label(o.status)}</p>
-      {o.status !== "CANCELLED" && <div aria-hidden className="mt-3 flex gap-1">{STEPS.map((x, i) => <span key={x} className={`h-1.5 flex-1 rounded-full ${i < at || o.status === "DELIVERED" ? "bg-leaf" : i === at ? "pulse bg-leaf" : "bg-line"}`} />)}</div>}
+    <section aria-label="Order status" className="card rise relative my-3 max-w-md overflow-hidden">
+      <Ride at={at} cancelled={o.status === "CANCELLED"} />
+      <div className="p-4">
+      <p aria-live="polite" className="font-display text-2xl leading-tight font-bold">{NEWS[o.status] ?? label(o.status)}</p>
+      <div className="flex justify-between gap-2 text-sm text-muted"><h3>{o.restaurant.name}</h3><span>{o.order_id}</span></div>
+      {o.status !== "CANCELLED" && <div aria-hidden className="mt-3 flex gap-1">{STEPS.map((x, i) => <span key={x} className={`h-1.5 flex-1 rounded-full ${i < at || o.status === "DELIVERED" ? "bg-rani" : i === at ? "pulse bg-rani" : "bg-line"}`} />)}</div>}
       <p className="mt-2 text-sm text-muted">{rupees(o.total)}. Quoted {o.eta_minutes} min; the demo runs faster than real time.</p>
       {o.can_cancel && <button className="btn-quiet mt-3" onClick={() => api(`/api/orders/${o.order_id}/cancel`, "POST").then(setO, (e) => setError(e.message))}>Cancel order</button>}
       {error && <p role="alert" className="mt-2 text-sm text-chilli">{error}</p>}
+      </div>
+      {fresh && <Petals />}
     </section>
   );
 }
 
 const bold = (t: string) => t.split(/\*\*(.+?)\*\*/g).map((x, i) => (i % 2 ? <strong key={i}>{x}</strong> : x));
 
-export function Message({ m, last, busy, onSay }: { m: UIMessage; last: boolean; busy: boolean; onSay: (t: string) => void }) {
+type InCart = { dish_id: string; quantity: number };
+const same = (a: InCart[], b: InCart[]) => a.length === b.length && a.every((x) => b.some((y) => y.dish_id === x.dish_id && y.quantity === x.quantity));
+
+export function Message({ m, last, busy, fresh, cart, onSay }: { m: UIMessage; last: boolean; busy: boolean; fresh: boolean; cart?: InCart[]; onSay: (t: string) => void }) {
   if (m.role === "user") {
-    return <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-leaf px-4 py-2 whitespace-pre-wrap text-white">{m.parts.map((p) => (p.type === "text" ? p.text : "")).join("")}</p>;
+    return <Said>{m.parts.map((p) => (p.type === "text" ? p.text : "")).join("")}</Said>;
   }
   const tools = m.parts.filter((p) => p.type === "dynamic-tool") as unknown as ToolPart[];
   const good = (name: string) => tools.filter((t) => t.toolName === name && t.state === "output-available" && !t.output?.error).at(-1);
   const preview = good("preview_order"), order = good("place_order") ?? good("track_order");
+  const live = last && !busy;
+  const chosen = new Set<string>((preview?.output.items ?? []).map((i: any) => i.dish_id));
+  const picks = live && !order && chosen.size < 2 ? variety(good("search_restaurants")?.output.restaurants ?? [], preview?.output.items ?? []) : [];
+  const again = tools.find((t) => t.toolName === "place_order" && t.output?.error?.code === "SECOND_CONFIRMATION_REQUIRED");
   return (
     <div className="max-w-[95%]">
-      {tools.length > 0 && <div className="mb-1 border-l-2 border-line pl-3">{tools.map((t) => <Trace key={t.toolCallId} part={t} />)}</div>}
-      {preview && <Preview o={preview.output} live={last && !busy} onSay={onSay} />}
-      {order && <Tracker initial={order.output} />}
+      {tools.length > 0 && <Steps tools={tools} running={last && busy} />}
+      {preview && <Preview o={preview.output} live={live} changed={Boolean(cart && !same(cart, preview.output.items))} onSay={onSay} />}
+      {order && <Tracker initial={order.output} fresh={fresh && Boolean(good("place_order"))} />}
       {m.parts.map((p, i) => p.type === "text" && p.text.trim() ? <p key={i} className="my-1 whitespace-pre-wrap">{bold(p.text)}</p> : null)}
+      {picks.length > 0 && <Picks picks={picks} instead={Boolean(preview)} onSay={onSay} />}
+      {again && last && !busy && (
+        <div className="mt-2 flex gap-2">
+          <button className="btn" onClick={() => onSay("Yes, place the order")}>Yes, order for {rupees(again.output.error.total)}</button>
+          <button className="btn-quiet" onClick={() => onSay("No, don't order that")}>Not this</button>
+        </div>
+      )}
     </div>
   );
 }

@@ -9,17 +9,3 @@ export function VegMark({ type }: { type: string }) {
     </svg>
   );
 }
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return (
-    <dialog ref={(d) => { if (d && !d.open) d.showModal(); }} onClose={onClose} onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl p-0 backdrop:bg-ink/40">
-      <div className="p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-xl font-semibold">{title}</h2>
-          <button className="btn-quiet" onClick={onClose}>Close</button>
-        </div>
-        {children}
-      </div>
-    </dialog>
-  );
-}
