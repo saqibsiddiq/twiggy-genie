@@ -27,10 +27,10 @@ it("speaks through the server in one Indian voice", async () => {
   const sent: any[] = [];
   vi.stubGlobal("fetch", async (_: string, init: RequestInit) => { sent.push(JSON.parse(init.body as string)); return Response.json({ audios: [Buffer.from("mp3").toString("base64")] }); });
   const res = await ask("That is ₹2,280. Shall I place it?");
-  expect([res.status, res.headers.get("content-type"), await res.text()]).toEqual([200, "audio/mpeg", "mp3"]);
+  expect([res.status, res.headers.get("content-type"), await res.text()]).toEqual([200, "audio/mpeg", "mp3mp3"]);
   await ask("Kya order kar doon?");
-  expect(sent.map((s) => [s.language_code, s.speaker])).toEqual([["en-IN", "priya"], ["hi-IN", "priya"]]);
-  expect(sent[0].text).toBe("That is 2280 rupees. Shall I place it?");
+  expect(sent.map((s) => [s.language_code, s.speaker])).toEqual([["en-IN", "priya"], ["en-IN", "priya"], ["hi-IN", "priya"]]);
+  expect(sent.slice(0, 2).map((s) => s.text)).toEqual(["That is 2280 rupees.", "Shall I place it?"]);
 });
 it("tells the browser to use its own voice when the service fails, and refuses other sites", async () => {
   expect((await ask("Hello")).status).toBe(503); // no key
