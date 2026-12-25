@@ -250,7 +250,7 @@ The same rules as the MCP tools, as JSON over HTTP, with a bearer token or the s
 
 ## Beyond the brief
 
-Streaming trace, "my usual" from past orders and live tracking over SSE; voice in and out (Chrome, Edge and Safari); Hinglish;
+Streaming trace, "my usual" from past orders and live tracking over SSE; voice in and out (listening needs Chrome, Edge or Safari; replies are spoken by one Indian voice from Sarvam AI, or by the browser if no `SARVAM_API_KEY` is set); Hinglish;
 group orders from a shared link; suggestions by time of day.
 
 Everything happens in the chat, including sign-up, login, profile changes and invites. Say what you want before you have an account

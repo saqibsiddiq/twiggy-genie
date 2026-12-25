@@ -3,7 +3,7 @@ import { replyLanguage } from "./genie/limits";
 type Voice = Pick<SpeechSynthesisVoice, "name" | "lang">;
 
 /**
- * Setting only a language is not enough: a browser without that exact voice falls back to its default, often American.
+ * The fallback when the server has no voice to give. Setting only a language is not enough: a browser without that exact voice falls back to its default, often American.
  * Desktop Chrome has no Indian English voice but does have a Hindi one, which reads English with an Indian accent.
  */
 export function pickVoice<V extends Voice>(voices: readonly V[], text: string): V | undefined {

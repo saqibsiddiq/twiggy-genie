@@ -10,9 +10,22 @@ const PROBLEMS: Record<string, string> = {
 /** How long a person may pause to think before the words are sent. */
 export const PAUSE_MS = 4000;
 const NOTHING_SAID_MS = 15_000;
+const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
+function browserSpeak(text: string) {
+  if (!window.speechSynthesis) return;
+  const voice = pickVoice(speechSynthesis.getVoices(), text);
+  for (const sentence of spoken(text)) {
+    const u = new SpeechSynthesisUtterance(sentence);
+    u.lang = voice?.lang.replace("_", "-") ?? "en-IN";
+    if (voice) u.voice = voice;
+    speechSynthesis.speak(u);
+  }
+}
 
 /**
- * Speech in and out with the browser's own Web Speech API. Indian English also copes well with Hinglish.
+ * Speech in uses the browser's Web Speech API. Speech out is made on the server, so Genie has the same Indian voice everywhere;
+ * the browser's own voice only steps in when the server has none to give.
  * Browsers stop listening at the first short pause, so this starts them again and decides by itself when the person is done.
  */
 export function useVoice(onText: (text: string) => void) {
@@ -25,6 +38,8 @@ export function useVoice(onText: (text: string) => void) {
   const on = useRef(false); // the person still has the floor, whatever the browser thinks
   const words = useRef({ before: "", now: "" }); // from earlier rounds, and from the current one
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const player = useRef<HTMLAudioElement>(null);
+  const said = useRef(0); // counts replies and interruptions, so a late one stays quiet
   const cb = useRef(onText);
   useEffect(() => { cb.current = onText; });
 
@@ -37,6 +52,7 @@ export function useVoice(onText: (text: string) => void) {
     rec.current?.stop();
     if (text) cb.current(text); else setProblem("I did not hear anything. Press Speak and try again.");
   };
+  const quiet = () => { said.current++; player.current?.pause(); window.speechSynthesis?.cancel(); };
   const wait = (ms: number) => { clearTimeout(timer.current); timer.current = setTimeout(finish, ms); };
 
   useEffect(() => { window.speechSynthesis?.getVoices(); }, []); // Chrome loads its voices only after the first request
@@ -61,31 +77,40 @@ export function useVoice(onText: (text: string) => void) {
     r.onerror = (e: any) => { if (on.current && PROBLEMS[e.error]) { close(); setProblem(PROBLEMS[e.error]!); } }; // a silence is not a problem
     rec.current = r;
     setSupported(true);
-    return () => { on.current = false; clearTimeout(timer.current); r.abort(); };
+    return () => { on.current = false; clearTimeout(timer.current); r.abort(); quiet(); };
   }, []);
 
   return {
     supported, listening, speaks, problem, heard, finish,
     cancel: () => { close(); rec.current?.abort(); },
-    toggleSpeaks: () => { if (speaks) speechSynthesis.cancel(); setSpeaks(!speaks); },
+    toggleSpeaks: () => { if (speaks) quiet(); setSpeaks(!speaks); },
     listen: () => {
       if (on.current) return finish();
-      speechSynthesis.cancel(); // do not let the microphone hear Genie
+      quiet(); // do not let the microphone hear Genie
+      player.current ??= new Audio();
+      player.current.src = SILENCE; // phones only play sound later if this player was started by a tap
+      void player.current.play().catch(() => {});
       words.current = { before: "", now: "" };
       setProblem(""); setHeard(""); setListening(true); setSpeaks(true);
       on.current = true;
       wait(NOTHING_SAID_MS);
       try { rec.current?.start(); } catch { /* it is still closing the last round, and onend starts it again */ }
     },
-    speak: (text: string) => {
-      if (!speaks) return;
-      speechSynthesis.cancel();
-      const voice = pickVoice(speechSynthesis.getVoices(), text);
-      for (const sentence of spoken(text)) {
-        const u = new SpeechSynthesisUtterance(sentence);
-        u.lang = voice?.lang.replace("_", "-") ?? "en-IN";
-        if (voice) u.voice = voice;
-        speechSynthesis.speak(u);
+    speak: async (text: string) => {
+      if (!speaks || !text.trim()) return;
+      quiet();
+      const mine = said.current;
+      try {
+        const res = await fetch("/api/speech", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: text.slice(0, 700) }) });
+        if (!res.ok) throw new Error("no voice");
+        const url = URL.createObjectURL(await res.blob());
+        if (mine !== said.current) return URL.revokeObjectURL(url);
+        const p = (player.current ??= new Audio());
+        p.src = url;
+        p.onended = () => URL.revokeObjectURL(url);
+        await p.play();
+      } catch {
+        if (mine === said.current) browserSpeak(text);
       }
     },
   };
