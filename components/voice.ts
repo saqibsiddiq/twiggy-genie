@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { pickVoice, spoken } from "@/lib/speech";
 
 const PROBLEMS: Record<string, string> = {
   "not-allowed": "The microphone is blocked. Allow it in your browser's site settings, then press Speak again.",
@@ -37,6 +38,8 @@ export function useVoice(onText: (text: string) => void) {
     if (text) cb.current(text); else setProblem("I did not hear anything. Press Speak and try again.");
   };
   const wait = (ms: number) => { clearTimeout(timer.current); timer.current = setTimeout(finish, ms); };
+
+  useEffect(() => { window.speechSynthesis?.getVoices(); }, []); // Chrome loads its voices only after the first request
 
   useEffect(() => {
     const Ctor = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
@@ -77,9 +80,13 @@ export function useVoice(onText: (text: string) => void) {
     speak: (text: string) => {
       if (!speaks) return;
       speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text.replace(/[*_#`]/g, "").replace(/₹/g, "rupees "));
-      u.lang = /[\u0900-\u097F]/.test(text) ? "hi-IN" : "en-IN";
-      speechSynthesis.speak(u);
+      const voice = pickVoice(speechSynthesis.getVoices(), text);
+      for (const sentence of spoken(text)) {
+        const u = new SpeechSynthesisUtterance(sentence);
+        u.lang = voice?.lang.replace("_", "-") ?? "en-IN";
+        if (voice) u.voice = voice;
+        speechSynthesis.speak(u);
+      }
     },
   };
 }
